@@ -1,0 +1,1114 @@
+/**
+ * Aplikasi SPV Operasional 295 — Audit Kas, Alat Kerja & Vendor
+ * Zona waktu: Asia/Jakarta.
+ * Kredensial hanya disimpan dalam Script Properties.
+ */
+var APP_TITLE_ = 'Aplikasi SPV Operasional — 295 Technology Solution';
+var APP_TZ_ = 'Asia/Jakarta';
+var APP_SPREADSHEET_ID_ = '1gmXg3M4ixnooo44hXmfRx4kptWuRYk60lZPWB_LC1LA';
+var AUTH_CONFIG_VERSION_ = '2026-12-28-v1';
+var AUTH_USER_ = null;
+var DRIVE_FOLDER_NAME_ = 'Bukti Nota Kas Operasional 295';
+var MAX_UPLOAD_ = 4 * 1024 * 1024;
+var HEADERS_ = {
+  "Dana_Masuk_Setor": [
+    "ID_Mutasi",
+    "Tanggal",
+    "Jenis",
+    "Peruntukan",
+    "No_Pekerjaan",
+    "Nama_Project",
+    "Nominal",
+    "Keterangan",
+    "Link_Bukti",
+    "Diinput_Oleh",
+    "Timestamp"
+  ],
+  "Pengeluaran_Ops": [
+    "ID_Transaksi",
+    "Tanggal",
+    "Pos_Utama",
+    "Lokasi_Atau_Unit",
+    "Nama_Project",
+    "Lokasi_Project",
+    "Sub_Pos",
+    "Qty",
+    "Satuan",
+    "Uraian",
+    "Nominal",
+    "Status_Nota",
+    "Link_Foto_Nota",
+    "Tgl_Upload_Nota",
+    "Sisa_Material_Kembali",
+    "ID_Meter_Atau_Jatuh_Tempo",
+    "Flag_Duplikat",
+    "Diinput_Oleh",
+    "Timestamp"
+  ],
+  "Alat_Kerja": [
+    "Kode_Alat",
+    "Nama_Alat",
+    "Kategori",
+    "Lokasi_Pemegang",
+    "Nama_Project_Terakhir",
+    "Kondisi",
+    "Tgl_Cek_Terakhir",
+    "Checklist_Kembali",
+    "Total_Biaya_Servis",
+    "Catatan",
+    "Updated_At"
+  ],
+  "Kendaraan_Ops": [
+    "ID_Unit",
+    "Nama_Kendaraan",
+    "Plat_Nomor",
+    "Jenis",
+    "Pemegang_Lokasi",
+    "Jatuh_Tempo_Pajak_Tahunan",
+    "Jatuh_Tempo_STNK_5Th",
+    "Jatuh_Tempo_KIR",
+    "Jadwal_Servis_Berikutnya",
+    "KM_Terakhir",
+    "Total_Biaya_Unit",
+    "Catatan",
+    "Updated_At"
+  ],
+  "Vendor_Instalasi": [
+    "ID_Vendor",
+    "Nama_Vendor",
+    "Bidang_Keahlian",
+    "Kota_Area",
+    "Nama_CP",
+    "Jabatan_CP",
+    "No_WA_CP",
+    "Alamat_Basecamp",
+    "Acuan_Tarif",
+    "Rating",
+    "Catatan",
+    "Updated_At"
+  ],
+  "Penugasan_Vendor": [
+    "ID_Tugas",
+    "Tanggal",
+    "ID_Vendor",
+    "Nama_Vendor",
+    "Nama_CP",
+    "No_WA_CP",
+    "No_Pekerjaan",
+    "Nama_Project",
+    "Lokasi_Project",
+    "Lingkup_Kerja",
+    "Nilai_Deal",
+    "Sudah_Dibayar",
+    "Sisa_Bayar",
+    "Status_Bayar",
+    "Status_Kerja",
+    "Link_Bukti_Bayar",
+    "Catatan",
+    "Diinput_Oleh",
+    "Timestamp"
+  ]
+};
+var OPTIONS_ = {
+  "pos": [
+    "Kantor & Mess",
+    "Kendaraan & Alat",
+    "Project"
+  ],
+  "kantor": [
+    "Office Head Nologaten",
+    "Office Maguwo"
+  ],
+  "jenisMutasi": [
+    "Dana Masuk",
+    "Setor Balik Sisa",
+    "Reimburse"
+  ],
+  "peruntukan": [
+    "Kantor & Mess",
+    "Kendaraan & Alat",
+    "Project",
+    "Umum"
+  ],
+  "subKantor": [
+    "Listrik",
+    "Gas",
+    "Galon Aqua",
+    "Sampah Bulanan",
+    "Retribusi Warga",
+    "Konsumsi",
+    "Transport Rutin",
+    "Lainnya"
+  ],
+  "subKendaraan": [
+    "Servis Kendaraan",
+    "Pajak / KIR",
+    "Oli / Ban",
+    "Maintenance Alat Kerja"
+  ],
+  "subProject": [
+    "Transportasi/BBM/Tol",
+    "Makan/Konsumsi",
+    "Penginapan",
+    "Pengiriman",
+    "Material Tambahan",
+    "Pembayaran Vendor",
+    "Pembelian Unit / Item Proyek"
+  ],
+  "statusNota": [
+    "Ada",
+    "Menyusul"
+  ],
+  "kategoriAlat": [
+    "Alat Tangan",
+    "Alat Listrik",
+    "Alat Ukur",
+    "Alat Instalasi",
+    "Alat K3",
+    "Lainnya"
+  ],
+  "kondisi": [
+    "Baik",
+    "Perlu Servis",
+    "Rusak",
+    "Hilang"
+  ],
+  "kembali": [
+    "Sudah Kembali",
+    "Di Site",
+    "Servis"
+  ],
+  "jenisKendaraan": [
+    "Mobil",
+    "Motor"
+  ],
+  "bidangVendor": [
+    "Sipil / Pondasi",
+    "Pengelasan",
+    "Elektrikal",
+    "Instalasi Gate",
+    "Instalasi Videotron",
+    "Jaringan / Fiber",
+    "Sewa Alat",
+    "Lainnya"
+  ],
+  "rating": [
+    "Rekomendasi",
+    "Cukup",
+    "Hindari"
+  ],
+  "statusBayar": [
+    "Belum",
+    "DP",
+    "Termin",
+    "Lunas"
+  ],
+  "statusKerja": [
+    "Terjadwal",
+    "On Progress",
+    "Selesai",
+    "Komplain"
+  ],
+  "satuan": [
+    "unit",
+    "pcs",
+    "set",
+    "tabung",
+    "galon",
+    "liter",
+    "orang",
+    "hari",
+    "malam",
+    "kali",
+    "paket",
+    "meter",
+    "kg",
+    "bulan"
+  ]
+};
+var FORMULAS_ = {
+  Alat_Kerja: { field: 'Total_Biaya_Servis', template: '=IF(A{r}="","",SUMIFS(Pengeluaran_Ops!$K$2:$K,Pengeluaran_Ops!$C$2:$C,"Kendaraan & Alat",Pengeluaran_Ops!$D$2:$D,A{r}))' },
+  Kendaraan_Ops: { field: 'Total_Biaya_Unit', template: '=IF(OR(A{r}="",C{r}=""),"",SUMIFS(Pengeluaran_Ops!$K$2:$K,Pengeluaran_Ops!$C$2:$C,"Kendaraan & Alat",Pengeluaran_Ops!$D$2:$D,C{r}))' },
+  Penugasan_Vendor: { field: 'Sisa_Bayar', template: '=IF(A{r}="","",N(K{r})-N(L{r}))' }
+};
+var DATE_FIELDS_ = ['Tanggal','Tgl_Upload_Nota','Tgl_Cek_Terakhir','Jatuh_Tempo_Pajak_Tahunan','Jatuh_Tempo_STNK_5Th','Jatuh_Tempo_KIR','Jadwal_Servis_Berikutnya'];
+var NUMBER_FIELDS_ = ['Nominal','Qty','Total_Biaya_Servis','KM_Terakhir','Total_Biaya_Unit','Nilai_Deal','Sudah_Dibayar','Sisa_Bayar'];
+
+function doGet(e) {
+  var action = e && e.parameter ? e.parameter.action : '';
+  if (action === 'health') return jsonApi_({ok:true,data:{app:APP_TITLE_,status:'ok',time:now_()}});
+  if (action) return jsonApi_(fail_(error_('Gunakan POST untuk mengakses API.')));
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle(APP_TITLE_)
+    .addMetaTag('viewport','width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+function jsonApi_(v) {
+  return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  try {
+    if (!e || !e.postData || typeof e.postData.contents !== 'string') invalid_('Body permintaan JSON wajib diisi.');
+    var b;
+    try { b=JSON.parse(e.postData.contents); } catch(err) { invalid_('Body permintaan bukan JSON yang valid.'); }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) invalid_('Permintaan harus berupa objek JSON.');
+    return jsonApi_(dispatchApi_(b.action,b.payload,b.token));
+  } catch(err) { return jsonApi_(fail_(err)); }
+}
+function apiRequest(action,payload,token) { return dispatchApi_(action,payload,token); }
+
+function error_(m) { var e=new Error(m); e.userError=true; return e; }
+function invalid_(m) { throw error_(m); }
+function fail_(e) {
+  if(e && e.unauthorized) return {ok:false,unauthorized:true,error:'Silakan masuk terlebih dahulu.'};
+  if(!e || !e.userError) console.error(e && e.message ? e.message : String(e));
+  return {ok:false,error:e && e.message ? e.message : String(e)};
+}
+function unauthorized_() { var e=error_('Silakan masuk terlebih dahulu.'); e.unauthorized=true; throw e; }
+function locked_(fn) {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(20000)) invalid_('Server sedang sibuk. Silakan coba beberapa saat lagi.');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function normalizeEmail_(v) { return typeof v==='string' ? v.trim().toLowerCase() : ''; }
+function hex_(bytes) { return Array.prototype.map.call(bytes,function(b){return ('0'+(b&255).toString(16)).slice(-2);}).join(''); }
+function sha256_(v) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,v,Utilities.Charset.UTF_8)); }
+function pinHash_(pin,salt) { return sha256_(salt+':'+String(pin)); }
+function hmac_(v,k) { return hex_(Utilities.computeHmacSha256Signature(v,k,Utilities.Charset.UTF_8)); }
+function equal_(a,b) {
+  a=String(a);b=String(b);var diff=a.length^b.length;
+  for(var i=0;i<Math.max(a.length,b.length);i++) diff|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);
+  return diff===0;
+}
+function props_() { return PropertiesService.getScriptProperties(); }
+function initAuth_() {
+  var p=props_();
+  if(p.getProperty('SESSION_SECRET') && p.getProperty('AUTH_CONFIG_VERSION')===AUTH_CONFIG_VERSION_) return p;
+  return locked_(function(){
+    if(!p.getProperty('SESSION_SECRET')) p.setProperty('SESSION_SECRET',sha256_(Utilities.getUuid()+Utilities.getUuid()+Utilities.getUuid()));
+    if(!p.getProperty('ALLOWED_USERS_JSON')) p.setProperty('ALLOWED_USERS_JSON',JSON.stringify([{email:'',role:'FINANCE',name:'Admin Finance',salt:'',pinHash:'',disabled:true}]));
+    p.setProperty('AUTH_CONFIG_VERSION',AUTH_CONFIG_VERSION_);
+    return p;
+  });
+}
+function accounts_() {
+  var list=JSON.parse(initAuth_().getProperty('ALLOWED_USERS_JSON')||'[]');
+  if(!Array.isArray(list)) throw new Error('Konfigurasi akun tidak valid.');
+  return list;
+}
+function activeAccounts_() {
+  return accounts_().filter(function(u){return u && ['SPV_OPS','MANAJER','FINANCE'].indexOf(u.role)>=0 && !u.disabled && u.email && u.salt && u.pinHash;});
+}
+function publicUser_(u) { return {email:u.email,role:u.role,name:u.name}; }
+function cv_(u,secret) { return hmac_(u.email+'|'+u.role+'|'+u.salt+'|'+u.pinHash,secret); }
+function verifyToken_(token) {
+  try {
+    if(typeof token!=='string'||!token||token.length>4096) unauthorized_();
+    var parts=token.split('.');
+    if(parts.length!==2) unauthorized_();
+    var secret=initAuth_().getProperty('SESSION_SECRET');
+    if(!equal_(parts[1],hmac_(parts[0],secret))) unauthorized_();
+    var d=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString('UTF-8'));
+    if(!d||typeof d.exp!=='number'||d.exp<=Date.now()) unauthorized_();
+    var users=activeAccounts_().filter(function(u){return u.email===d.email&&u.role===d.role;});
+    if(users.length!==1||!equal_(d.cv||'',cv_(users[0],secret))) unauthorized_();
+    return publicUser_(users[0]);
+  } catch(e) { unauthorized_(); }
+}
+function login_(payload) {
+  var email=normalizeEmail_(payload.email);
+  var pin=typeof payload.pin==='string'||typeof payload.pin==='number'?String(payload.pin):'';
+  initAuth_();
+  return locked_(function(){
+    var users=activeAccounts_().filter(function(u){return u.email===email;});
+    if(users.length!==1) return {ok:false,error:'Email atau PIN salah.'};
+    var u=users[0],p=props_(),key='AUTH_ATTEMPTS_'+u.role,now=Date.now();
+    var a=JSON.parse(p.getProperty(key)||'{"count":0,"start":0,"until":0}');
+    if(a.until>now) return {ok:false,error:'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.'};
+    if(!a.start||now-a.start>15*60*1000||a.until) a={count:0,start:now,until:0};
+    if(!/^\d{6}$/.test(pin)||!equal_(pinHash_(pin,u.salt),u.pinHash)) {
+      a.count++;
+      if(a.count>=5)a.until=now+15*60*1000;
+      p.setProperty(key,JSON.stringify(a));
+      return {ok:false,error:a.until?'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.':'Email atau PIN salah.'};
+    }
+    p.deleteProperty(key);
+    var secret=p.getProperty('SESSION_SECRET'),exp=now+30*24*60*60*1000,user=publicUser_(u);
+    var part=Utilities.base64EncodeWebSafe(JSON.stringify({email:u.email,role:u.role,exp:exp,cv:cv_(u,secret)}),Utilities.Charset.UTF_8).replace(/=+$/,'');
+    return {ok:true,data:{token:part+'.'+hmac_(part,secret),user:user,exp:exp}};
+  });
+}
+function requireOwnerEditor_() {
+  var active=normalizeEmail_(Session.getActiveUser().getEmail());
+  var owner='';
+  try { var o=spreadsheet_().getOwner(); owner=o?normalizeEmail_(o.getEmail()):''; } catch(e){}
+  if(!active||!owner||active!==owner) invalid_('Fungsi ini hanya dapat dijalankan oleh pemilik Spreadsheet dari editor Apps Script.');
+}
+function setAccount_(role,name,email,pin,allowDisable) {
+  requireOwnerEditor_();
+  var normalized=normalizeEmail_(email);
+  if(normalized&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized))invalid_('Email tidak valid.');
+  if(!normalized&&!allowDisable)invalid_('Email wajib diisi.');
+  initAuth_();
+  return locked_(function(){
+    var p=props_(),list=JSON.parse(p.getProperty('ALLOWED_USERS_JSON')||'[]');
+    if(normalized&&list.some(function(u){return u.role!==role&&u.email===normalized;}))invalid_('Email sudah digunakan oleh akun lain.');
+    var old=list.filter(function(u){return u.role===role;})[0]||{};
+    var u={email:normalized,role:role,name:name,salt:old.salt||'',pinHash:old.pinHash||'',disabled:!normalized};
+    if(pin!==undefined&&pin!==null&&pin!=='') {
+      if(!/^\d{6}$/.test(String(pin)))invalid_('PIN harus terdiri dari 6 digit.');
+      u.salt=Utilities.getUuid().replace(/-/g,'');
+      u.pinHash=pinHash_(String(pin),u.salt);
+    }
+    if(normalized&&!u.pinHash)invalid_('PIN wajib diisi saat mengaktifkan akun.');
+    if(!normalized){u.salt='';u.pinHash='';}
+    list=list.filter(function(x){return x.role!==role;});list.push(u);
+    p.setProperty('ALLOWED_USERS_JSON',JSON.stringify(list));
+    p.deleteProperty('AUTH_ATTEMPTS_'+role);
+    return {ok:true,data:publicUser_(u)};
+  });
+}
+/** Aktifkan Admin Finance. Dari editor, isi sementara FINANCE_EMAIL dan FINANCE_PIN di Script Properties. */
+function setAkunFinance(email,pin) {
+  requireOwnerEditor_();
+  var p=props_(),fromProps=arguments.length===0;
+  if(fromProps){email=p.getProperty('FINANCE_EMAIL')||'';pin=p.getProperty('FINANCE_PIN')||'';if(!email)invalid_('Isi FINANCE_EMAIL dan FINANCE_PIN di Script Properties terlebih dahulu.');}
+  var result=setAccount_('FINANCE','Admin Finance',email,pin,true);
+  if(fromProps){p.deleteProperty('FINANCE_EMAIL');p.deleteProperty('FINANCE_PIN');}
+  return result;
+}
+function initializeApp() {
+  requireOwnerEditor_();
+  initAuth_();
+  var ss=spreadsheet_();
+  Object.keys(HEADERS_).forEach(function(n){readTable_(ss,n);});
+  evidenceFolder_();
+  return {ok:true};
+}
+
+function spreadsheet_() {
+  return SpreadsheetApp.openById(APP_SPREADSHEET_ID_);
+}
+function sheet_(ss,n) { var s=ss.getSheetByName(n);if(!s)throw new Error('Tab "'+n+'" tidak ditemukan.');return s; }
+function isDate_(v){return Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v.getTime());}
+function today_(){return Utilities.formatDate(new Date(),APP_TZ_,'yyyy-MM-dd');}
+function now_(){return Utilities.formatDate(new Date(),APP_TZ_,"yyyy-MM-dd HH:mm:ss");}
+function str_(v){return v===null||v===undefined?'':String(v);}
+function dateStr_(v){return isDate_(v)?Utilities.formatDate(v,APP_TZ_,'yyyy-MM-dd'):str_(v).trim();}
+function num_(v){var n=Number(v);return isFinite(n)?n:0;}
+function norm_(v){return str_(v).trim().replace(/\s+/g,' ').toUpperCase();}
+function sum_(a,k){return a.reduce(function(s,x){return s+num_(typeof k==='function'?k(x):x[k]);},0);}
+function text_(v,label,required,max) {
+  if(v===null||v===undefined)v='';
+  if(typeof v==='object')invalid_(label+' harus berupa teks.');
+  var s=String(v).trim();
+  if(required&&!s)invalid_(label+' wajib diisi.');
+  if(s.length>(max||2000))invalid_(label+' terlalu panjang.');
+  return s;
+}
+function choice_(v,opts,label,fallback) {
+  var s=text_(v,label,false);
+  if(!s&&fallback!==undefined)s=fallback;
+  if(opts.indexOf(s)<0)invalid_(label+' tidak valid. Pilih: '+opts.join(', ')+'.');
+  return s;
+}
+function number_(v,label,allowZero,integer) {
+  if(v===null||v===undefined||v===''||typeof v==='boolean'||typeof v==='object'||(typeof v==='string'&&!v.trim()))invalid_(label+' wajib diisi.');
+  var n=Number(v);
+  if(!isFinite(n)||n<0||(!allowZero&&n===0)||n>1000000000000)invalid_(label+' harus berupa angka '+(allowZero?'minimal 0.':'lebih dari 0.'));
+  if(integer&&Math.floor(n)!==n)invalid_(label+' harus berupa bilangan bulat.');
+  return n;
+}
+function money_(v,label,zero){return number_(v,label,!!zero,true);}
+function date_(v,label,required,fallback,noFuture) {
+  var s=text_(v,label,false);
+  if(!s&&fallback)s=today_();
+  if(!s&&!required)return '';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s))invalid_(label+' wajib diisi dengan format YYYY-MM-DD.');
+  var d=new Date(s+'T00:00:00Z');
+  if(isNaN(d.getTime())||d.toISOString().slice(0,10)!==s)invalid_(label+' bukan tanggal yang valid.');
+  if(noFuture&&s>today_())invalid_(label+' tidak boleh melebihi hari ini.');
+  return s;
+}
+function diffDays_(a,b){return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);}
+function validPeriod_(p){return /^\d{4}-(0[1-9]|1[0-2])$/.test(p);}
+function has_(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
+function uid_(prefix){return prefix+'_'+Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();}
+
+function readTable_(ss,n) {
+  var sh=sheet_(ss,n),h=HEADERS_[n],last=Math.max(1,sh.getLastRow());
+  var values=sh.getRange(1,1,last,h.length).getValues();
+  h.forEach(function(k,i){if(String(values[0][i])!==k)throw new Error('Struktur tab '+n+' berubah pada kolom '+(i+1)+'. Header seharusnya '+k+'.');});
+  var records=[],lastUsed=1;
+  for(var i=1;i<values.length;i++){
+    var row=values[i];
+    if(row[0]===''||row[0]===null||row[0]===undefined)continue;
+    var o={_row:i+1};
+    h.forEach(function(k,j){
+      var v=row[j];
+      o[k]=DATE_FIELDS_.indexOf(k)>=0?dateStr_(v):(isDate_(v)?dateStr_(v):(v===null||v===undefined?'':v));
+    });
+    records.push(o);lastUsed=i+1;
+  }
+  return {sheet:sh,records:records,lastUsed:lastUsed};
+}
+function clean_(o){var c={};Object.keys(o).forEach(function(k){if(k!=='_row')c[k]=o[k];});return c;}
+function find_(table,n,id) {
+  id=text_(id,'ID',true);
+  var key=HEADERS_[n][0];
+  var r=table.records.filter(function(x){return String(x[key])===id;})[0];
+  if(!r)invalid_('Data '+id+' tidak ditemukan.');
+  return r;
+}
+function writeRecord_(ss,n,table,fields,existing) {
+  var sh=table.sheet,h=HEADERS_[n],f=FORMULAS_[n];
+  var row=existing?existing._row:table.lastUsed+1;
+  if(row>sh.getMaxRows()){
+    var add=row-sh.getMaxRows()+100;
+    sh.insertRowsAfter(sh.getMaxRows(),add);
+  }
+  if(!existing&&row>2){
+    sh.getRange(2,1,1,h.length).copyTo(sh.getRange(row,1,1,h.length),SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false);
+    sh.getRange(2,1,1,h.length).copyTo(sh.getRange(row,1,1,h.length),SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION,false);
+  }
+  var entries=[];
+  h.forEach(function(k,i){
+    if(f&&f.field===k)return;
+    if(!has_(fields,k))return;
+    var v=fields[k];
+    if(v===null||v===undefined)v='';
+    if(DATE_FIELDS_.indexOf(k)>=0&&v!=='')v=new Date(v+'T12:00:00+07:00');
+    else if(typeof v==='string'){
+      if(/^[\s]*[=+\-@]/.test(v))v="'"+v;
+    }
+    entries.push({i:i,v:v,k:k});
+  });
+  // Tulis segmen berurutan tanpa menimpa kolom rumus.
+  var j=0;
+  while(j<entries.length){
+    var start=j;
+    while(j+1<entries.length&&entries[j+1].i===entries[j].i+1)j++;
+    var block=entries.slice(start,j+1);
+    sh.getRange(row,block[0].i+1,1,block.length).setValues([block.map(function(x){return x.v;})]);
+    j++;
+  }
+  if(f){
+    var cell=sh.getRange(row,h.indexOf(f.field)+1);
+    if(!cell.getFormula())cell.setFormula(f.template.replace(/\{r\}/g,String(row)));
+  }
+  return row;
+}
+function saved_(ss,n,row) {
+  var t=readTable_(ss,n);
+  return clean_(t.records.filter(function(r){return r._row===row;})[0]||{});
+}
+
+function evidenceFolder_() {
+  var p=props_(),id=p.getProperty('EVIDENCE_FOLDER_ID'),folder=null;
+  if(id){try{folder=DriveApp.getFolderById(id);if(folder.isTrashed())folder=null;}catch(e){folder=null;}}
+  if(!folder){
+    var it=DriveApp.getFoldersByName(DRIVE_FOLDER_NAME_);
+    while(it.hasNext()){
+      var candidate=it.next();
+      var owner=candidate.getOwner();
+      if(owner&&normalizeEmail_(owner.getEmail())===normalizeEmail_(Session.getEffectiveUser().getEmail())){folder=candidate;break;}
+    }
+    if(!folder)folder=DriveApp.createFolder(DRIVE_FOLDER_NAME_);
+    p.setProperty('EVIDENCE_FOLDER_ID',folder.getId());
+  }
+  return folder;
+}
+function fileInput_(p){return p.foto||p.file||p.bukti||null;}
+function decodeFile_(input) {
+  if(!input)return null;
+  var data=typeof input==='string'?input:(input.data||input.base64||'');
+  if(typeof data!=='string'||!data)invalid_('File bukti tidak valid.');
+  var mime='',b64=data;
+  var m=/^data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(data);
+  if(m){mime=m[1].toLowerCase();b64=m[2];}
+  else if(typeof input==='object'){mime=String(input.mimeType||input.type||'').toLowerCase();}
+  b64=b64.replace(/[\r\n]/g,'');
+  var allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
+  if(!has_(allowed,mime))invalid_('Bukti harus berupa foto JPG, PNG, WEBP, atau PDF.');
+  if(b64.length>Math.ceil(MAX_UPLOAD_/3)*4)invalid_('Ukuran file bukti maksimal 4 MB.');
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)||b64.length%4!==0)invalid_('Encoding file bukti tidak valid.');
+  var bytes=Utilities.base64Decode(b64);
+  if(!bytes.length||bytes.length>MAX_UPLOAD_)invalid_('Ukuran file bukti maksimal 4 MB.');
+  var b=function(i){return (bytes[i]||0)&255;};
+  var valid=false;
+  if(mime==='image/jpeg')valid=b(0)===255&&b(1)===216&&b(2)===255;
+  if(mime==='image/png')valid=b(0)===137&&b(1)===80&&b(2)===78&&b(3)===71;
+  if(mime==='image/webp')valid=b(0)===82&&b(1)===73&&b(2)===70&&b(3)===70&&b(8)===87&&b(9)===69&&b(10)===66&&b(11)===80;
+  if(mime==='application/pdf')valid=b(0)===37&&b(1)===80&&b(2)===68&&b(3)===70;
+  if(!valid)invalid_('Isi file bukti tidak sesuai dengan formatnya.');
+  return {bytes:bytes,mime:mime,ext:allowed[mime]};
+}
+function upload_(ctx,input,id) {
+  if(!input)return '';
+  var d=decodeFile_(input);
+  var blob=Utilities.newBlob(d.bytes,d.mime,id.replace(/[^A-Za-z0-9_-]/g,'_')+'_'+today_()+'.'+d.ext);
+  var file=evidenceFolder_().createFile(blob);
+  ctx.files.push(file);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);
+  return 'https://drive.google.com/file/d/'+file.getId()+'/view';
+}
+function masterData_(ss) {
+  var v=sheet_(ss,'Master_Referensi').getRange(2,1,8,7).getValues();
+  var result={};
+  OPTIONS_.kantor.forEach(function(loc,li){
+    result[loc]={};
+    OPTIONS_.subKantor.forEach(function(sub,i){
+      var row=v[i]||[];
+      var budget=row[1+li],day=row[3+li];
+      result[loc][sub]={
+        plafon:budget===''||budget===null||budget===undefined||!isFinite(Number(budget))?null:Number(budget),
+        jatuhTempo:day===''||day===null||day===undefined||!isFinite(Number(day))?null:Number(day),
+        idMeter:str_(row[5+li])
+      };
+    });
+  });
+  return result;
+}
+function cash_(mutasi,expenses) {
+  var masuk=sum_(mutasi.filter(function(x){return x.Jenis==='Dana Masuk'||x.Jenis==='Reimburse';}),'Nominal');
+  var keluar=sum_(expenses,'Nominal');
+  var setor=sum_(mutasi.filter(function(x){return x.Jenis==='Setor Balik Sisa';}),'Nominal');
+  return {totalMasuk:masuk,totalKeluar:keluar,totalSetorBalik:setor,saldoDiTangan:masuk-keluar-setor};
+}
+function linkedTask_(id) {
+  var m=/^VBY_(TGS_[A-Z0-9]+)_[A-Z0-9]+$/.exec(str_(id));
+  return m?m[1]:'';
+}
+function isDuplicate_(a,b) {
+  return a.Tanggal===b.Tanggal&&num_(a.Nominal)===num_(b.Nominal)&&a.Pos_Utama===b.Pos_Utama&&
+    (norm_(a.Lokasi_Atau_Unit)===norm_(b.Lokasi_Atau_Unit)||
+    (a.Pos_Utama==='Project'&&norm_(a.Nama_Project)!==''&&norm_(a.Nama_Project)===norm_(b.Nama_Project)&&norm_(a.Lokasi_Project)===norm_(b.Lokasi_Project)));
+}
+function missingReceipt_(x){return x.Status_Nota!=='Ada'||!x.Link_Foto_Nota;}
+function overdueReceipt_(x,today){return missingReceipt_(x)&&diffDays_(x.Tanggal,today)>2;}
+function monthIndex_(p){return Number(p.slice(0,4))*12+Number(p.slice(5,7))-1;}
+function subOptions_(pos) {
+  if(pos==='Kantor & Mess')return OPTIONS_.subKantor;
+  if(pos==='Kendaraan & Alat')return OPTIONS_.subKendaraan;
+  if(pos==='Project')return OPTIONS_.subProject;
+  invalid_('Pos utama tidak valid.');
+}
+function projectKey_(v){return text_(v,'No. Pekerjaan',true,100).toUpperCase().replace(/\s+/g,' ');}
+function code_(v,label,required) {
+  var s=text_(v,label,required,100).toUpperCase().replace(/\s+/g,' ');
+  if(s&&!/^[A-Z0-9][A-Z0-9 ._\/-]*$/.test(s))invalid_(label+' hanya boleh berisi huruf, angka, spasi, titik, garis miring, atau tanda hubung.');
+  return s;
+}
+function phone_(v) {
+  var s=text_(v,'No. WA CP',true,40);
+  if(!/^[+\d\s().-]+$/.test(s))invalid_('No. WA CP tidak valid.');
+  s=s.replace(/\D/g,'');
+  if(s.indexOf('00')===0)s=s.slice(2);
+  if(s.indexOf('0')===0)s='62'+s.slice(1);
+  else if(s.indexOf('8')===0)s='62'+s;
+  if(!/^\d{9,15}$/.test(s))invalid_('No. WA CP harus terdiri dari 9–15 digit.');
+  return s;
+}
+
+function dueAlarms_(db,today) {
+  var out=[];
+  function add(type,id,title,date,detail) {
+    if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+    var days=diffDays_(today,date);
+    if(days<=14)out.push({tipe:type,id:id,judul:title,tanggal:date,sisaHari:days,keterangan:detail||''});
+  }
+  db.Kendaraan_Ops.forEach(function(v){
+    [['Jatuh_Tempo_Pajak_Tahunan','Pajak Tahunan'],['Jatuh_Tempo_STNK_5Th','STNK 5 Tahunan'],['Jatuh_Tempo_KIR','KIR'],['Jadwal_Servis_Berikutnya','Servis Berkala']].forEach(function(pair){
+      add('JATUH_TEMPO',v.ID_Unit,pair[1]+' — '+v.Plat_Nomor,v[pair[0]],v.Nama_Kendaraan);
+    });
+  });
+  var y=Number(today.slice(0,4)),m=Number(today.slice(5,7));
+  OPTIONS_.kantor.forEach(function(loc){
+    OPTIONS_.subKantor.forEach(function(sub){
+      var cfg=db.master[loc][sub],day=cfg.jatuhTempo;
+      if(!day||day<1||day>31)return;
+      for(var offset=0;offset<=1;offset++){
+        var first=new Date(Date.UTC(y,m-1+offset,1));
+        var yy=first.getUTCFullYear(),mm=first.getUTCMonth()+1;
+        var last=new Date(Date.UTC(yy,mm,0)).getUTCDate();
+        var period=yy+'-'+('0'+mm).slice(-2);
+        var due=period+'-'+('0'+Math.min(day,last)).slice(-2);
+        var paid=db.Pengeluaran_Ops.some(function(x){return x.Pos_Utama==='Kantor & Mess'&&x.Lokasi_Atau_Unit===loc&&x.Sub_Pos===sub&&x.Tanggal.slice(0,7)===period;});
+        if(!paid)add('JATUH_TEMPO',loc+'|'+sub+'|'+period,sub+' — '+loc,due,cfg.idMeter?'ID Meter: '+cfg.idMeter:'Tagihan rutin kantor');
+      }
+    });
+  });
+  // Tanggal jatuh tempo berikutnya yang dicatat pada pengeluaran kantor.
+  var latest={};
+  db.Pengeluaran_Ops.forEach(function(x){
+    if(x.Pos_Utama!=='Kantor & Mess')return;
+    var match=/(?:^|[^\d])(\d{4}-\d{2}-\d{2})(?:$|[^\d])/.exec(str_(x.ID_Meter_Atau_Jatuh_Tempo));
+    if(!match)return;
+    var key=x.Lokasi_Atau_Unit+'|'+x.Sub_Pos;
+    if(!latest[key]||latest[key].Tanggal<=x.Tanggal)latest[key]=x;
+  });
+  Object.keys(latest).forEach(function(key){
+    var x=latest[key];
+    var due=/(?:^|[^\d])(\d{4}-\d{2}-\d{2})(?:$|[^\d])/.exec(str_(x.ID_Meter_Atau_Jatuh_Tempo))[1];
+    var paid=db.Pengeluaran_Ops.some(function(z){
+      return z.ID_Transaksi!==x.ID_Transaksi&&z.Pos_Utama==='Kantor & Mess'&&z.Lokasi_Atau_Unit===x.Lokasi_Atau_Unit&&z.Sub_Pos===x.Sub_Pos&&z.Tanggal>=x.Tanggal&&z.Tanggal.slice(0,7)===due.slice(0,7)&&z._row>x._row;
+    });
+    if(!paid&&!out.some(function(a){return a.judul===x.Sub_Pos+' — '+x.Lokasi_Atau_Unit&&a.tanggal===due;}))
+      add('JATUH_TEMPO',x.ID_Transaksi,x.Sub_Pos+' — '+x.Lokasi_Atau_Unit,due,'Jatuh tempo dari catatan pengeluaran');
+  });
+  return out.sort(function(a,b){return a.sisaHari-b.sisaHari;});
+}
+
+function buildSummary_(db,period,today) {
+  var inPeriod=function(x){return str_(x.Tanggal).slice(0,7)===period;};
+  var monthly=db.Pengeluaran_Ops.filter(inPeriod);
+  var monthlyMutasi=db.Dana_Masuk_Setor.filter(inPeriod);
+  var kas=cash_(db.Dana_Masuk_Setor,db.Pengeluaran_Ops);
+  var pos=OPTIONS_.pos.map(function(p){
+    var rows=monthly.filter(function(x){return x.Pos_Utama===p;});
+    return {pos:p,total:sum_(rows,'Nominal'),jumlah:rows.length,subPos:subOptions_(p).map(function(s){
+      return {subPos:s,total:sum_(rows.filter(function(x){return x.Sub_Pos===s;}),'Nominal')};
+    })};
+  });
+
+  var historyEnd=period<today.slice(0,7)?period:today.slice(0,7);
+  var history=db.Pengeluaran_Ops.filter(function(x){return x.Pos_Utama==='Kantor & Mess'&&x.Tanggal&&x.Tanggal.slice(0,7)<=historyEnd;});
+  var first=history.reduce(function(a,x){var p=x.Tanggal.slice(0,7);return !a||p<a?p:a;},'');
+  var count=first?monthIndex_(historyEnd)-monthIndex_(first)+1:0;
+  var kantor={};
+  OPTIONS_.kantor.forEach(function(loc){
+    var rows=OPTIONS_.subKantor.map(function(sub){
+      var match=function(x){return x.Pos_Utama==='Kantor & Mess'&&x.Lokasi_Atau_Unit===loc&&x.Sub_Pos===sub;};
+      var real=sum_(monthly.filter(match),'Nominal');
+      var hist=history.filter(match);
+      var avg=count?Math.round(sum_(hist,'Nominal')/count):0;
+      var cfg=db.master[loc][sub];
+      return {subPos:sub,realisasi:real,plafon:cfg.plafon,selisih:cfg.plafon===null?null:cfg.plafon-real,
+        rataRata:avg,rataRataQty:count?Math.round(sum_(hist,'Qty')/count*100)/100:0,
+        proyeksi:count?avg:(cfg.plafon||0),jatuhTempo:cfg.jatuhTempo,idMeter:cfg.idMeter};
+    });
+    var configured=rows.some(function(r){return r.plafon!==null;});
+    var total=sum_(rows,'realisasi'),budget=configured?sum_(rows,function(r){return r.plafon||0;}):null;
+    kantor[loc]={rows:rows,total:total,plafon:budget,selisih:budget===null?null:budget-total,
+      rataRata:sum_(rows,'rataRata'),proyeksi:sum_(rows,'proyeksi')};
+  });
+
+  var projects={};
+  function project_(no,name,loc) {
+    var key=norm_(no);
+    if(!key)return null;
+    if(!projects[key])projects[key]={No_Pekerjaan:key,Nama_Project:name||'',Lokasi_Project:loc||'',
+      total:0,totalKumulatif:0,operasional:0,pembelianUnit:0,pembayaranVendor:0,vendorLangsung:0,
+      nilaiDeal:0,sisaBayarVendor:0,rincian:{},sisaMaterial:[]};
+    var p=projects[key];
+    if(!p.Nama_Project&&name)p.Nama_Project=name;
+    if(!p.Lokasi_Project&&loc)p.Lokasi_Project=loc;
+    return p;
+  }
+  db.Pengeluaran_Ops.forEach(function(x){
+    if(x.Pos_Utama!=='Project')return;
+    var p=project_(x.Lokasi_Atau_Unit,x.Nama_Project,x.Lokasi_Project);
+    if(!p)return;
+    var amount=num_(x.Nominal),linked=!!linkedTask_(x.ID_Transaksi);
+    if(!linked)p.totalKumulatif+=amount;
+    if(inPeriod(x)){
+      p.total+=amount;
+      p.rincian[x.Sub_Pos]=(p.rincian[x.Sub_Pos]||0)+amount;
+      if(x.Sub_Pos==='Pembelian Unit / Item Proyek')p.pembelianUnit+=amount;
+      else if(x.Sub_Pos==='Pembayaran Vendor')p.pembayaranVendor+=amount;
+      else p.operasional+=amount;
+    }
+    if(x.Sisa_Material_Kembali)p.sisaMaterial.push({tanggal:x.Tanggal,keterangan:x.Sisa_Material_Kembali});
+  });
+  db.Penugasan_Vendor.forEach(function(v){
+    var p=project_(v.No_Pekerjaan,v.Nama_Project,v.Lokasi_Project);
+    if(!p)return;
+    p.totalKumulatif+=num_(v.Sudah_Dibayar);
+    p.nilaiDeal+=num_(v.Nilai_Deal);
+    p.sisaBayarVendor+=num_(v.Nilai_Deal)-num_(v.Sudah_Dibayar);
+  });
+  var projectList=Object.keys(projects).map(function(k){return projects[k];}).sort(function(a,b){return b.total-a.total||b.totalKumulatif-a.totalKumulatif||a.No_Pekerjaan.localeCompare(b.No_Pekerjaan);});
+
+  var tanpaNota=[],duplikat=[];
+  db.Pengeluaran_Ops.forEach(function(x,i,all){
+    if(overdueReceipt_(x,today))tanpaNota.push({tipe:'TANPA_NOTA',id:x.ID_Transaksi,judul:x.Uraian,tanggal:x.Tanggal,nominal:num_(x.Nominal),keterangan:'Nota belum diunggah selama '+diffDays_(x.Tanggal,today)+' hari.'});
+    if(x.Flag_Duplikat==='CEK DUPLIKAT')duplikat.push({tipe:'DUPLIKAT',id:x.ID_Transaksi,judul:x.Uraian,tanggal:x.Tanggal,nominal:num_(x.Nominal),keterangan:x.Pos_Utama+' — '+x.Lokasi_Atau_Unit});
+  });
+  var jatuhTempo=dueAlarms_(db,today);
+  var alat={};OPTIONS_.kondisi.forEach(function(k){alat[k]=db.Alat_Kerja.filter(function(x){return x.Kondisi===k;}).length;});
+  return {
+    kas:kas,kasBulan:cash_(monthlyMutasi,monthly),totalBulan:sum_(monthly,'Nominal'),pos:pos,kantor:kantor,
+    histori:{jumlahBulan:count,mulai:first,sampai:count?historyEnd:''},
+    projects:projectList,
+    alarm:{tanpaNota:tanpaNota,duplikat:duplikat,jatuhTempo:jatuhTempo,total:tanpaNota.length+duplikat.length+jatuhTempo.length},
+    statusAlat:alat,jumlahVendor:db.Vendor_Instalasi.length
+  };
+}
+
+function loadDb_(ss) {
+  var db={};
+  Object.keys(HEADERS_).forEach(function(n){db[n]=readTable_(ss,n).records;});
+  db.master=masterData_(ss);
+  db.Alat_Kerja.forEach(function(a){
+    a.Total_Biaya_Servis=sum_(db.Pengeluaran_Ops.filter(function(x){return x.Pos_Utama==='Kendaraan & Alat'&&norm_(x.Lokasi_Atau_Unit)===norm_(a.Kode_Alat);}),'Nominal');
+  });
+  db.Kendaraan_Ops.forEach(function(v){
+    v.Total_Biaya_Unit=sum_(db.Pengeluaran_Ops.filter(function(x){return x.Pos_Utama==='Kendaraan & Alat'&&norm_(x.Lokasi_Atau_Unit)===norm_(v.Plat_Nomor);}),'Nominal');
+  });
+  db.Penugasan_Vendor.forEach(function(v){v.Sisa_Bayar=num_(v.Nilai_Deal)-num_(v.Sudah_Dibayar);});
+  return db;
+}
+function bootstrap_(ss,p) {
+  var period=text_(p.period||p.periode||'','Periode',false);
+  if(!period){
+    var def=sheet_(ss,'Dashboard_Audit').getRange('B3').getValue();
+    period=isDate_(def)?Utilities.formatDate(def,APP_TZ_,'yyyy-MM'):str_(def);
+    if(!validPeriod_(period))period=today_().slice(0,7);
+  }
+  if(!validPeriod_(period))invalid_('Periode harus berformat YYYY-MM.');
+  var db=loadDb_(ss),today=today_(),summary=buildSummary_(db,period,today);
+  var newest=function(a){return a.slice().sort(function(x,y){return str_(y.Tanggal).localeCompare(str_(x.Tanggal))||y._row-x._row;}).map(clean_);};
+  return {
+    user:AUTH_USER_,period:period,today:today,summary:summary,
+    mutasi:newest(db.Dana_Masuk_Setor),pengeluaran:newest(db.Pengeluaran_Ops),
+    alat:db.Alat_Kerja.map(clean_),kendaraan:db.Kendaraan_Ops.map(clean_),
+    vendor:db.Vendor_Instalasi.map(clean_),penugasan:newest(db.Penugasan_Vendor),
+    master:db.master,options:OPTIONS_
+  };
+}
+
+function newId_(ctx,prefix,table,n) {
+  var id;
+  if(ctx.requestId){
+    id=prefix+'_'+sha256_(AUTH_USER_.email+'|'+ctx.action+'|'+ctx.requestId).slice(0,12).toUpperCase();
+  }else id=uid_(prefix);
+  if(table.records.some(function(r){return String(r[HEADERS_[n][0]])===id;}))invalid_('Permintaan ini sudah tersimpan. Muat ulang data untuk melihat hasilnya.');
+  return id;
+}
+function audit_(fields){fields.Diinput_Oleh=AUTH_USER_.email;fields.Timestamp=now_();return fields;}
+
+function saveMutasiKas_(ctx,p) {
+  var ss=ctx.ss,n='Dana_Masuk_Setor',t=readTable_(ss,n);
+  var f={
+    Tanggal:date_(p.Tanggal,'Tanggal',true,true,true),
+    Jenis:choice_(p.Jenis,OPTIONS_.jenisMutasi,'Jenis mutasi'),
+    Peruntukan:choice_(p.Peruntukan,OPTIONS_.peruntukan,'Peruntukan'),
+    No_Pekerjaan:'',Nama_Project:'',
+    Nominal:money_(p.Nominal,'Nominal'),
+    Keterangan:text_(p.Keterangan,'Keterangan',true),
+    Link_Bukti:''
+  };
+  if(f.Peruntukan==='Project'){
+    f.No_Pekerjaan=projectKey_(p.No_Pekerjaan);
+    f.Nama_Project=text_(p.Nama_Project,'Nama Project',true,200);
+  }
+  f.ID_Mutasi=newId_(ctx,'KAS',t,n);
+  var warnings=[];
+  if(f.Jenis==='Setor Balik Sisa'){
+    var balance=cash_(t.records,readTable_(ss,'Pengeluaran_Ops').records).saldoDiTangan;
+    if(f.Nominal>balance)invalid_('Setor balik melebihi saldo kas yang tercatat.');
+  }
+  var dup=t.records.some(function(x){return x.Tanggal===f.Tanggal&&x.Jenis===f.Jenis&&num_(x.Nominal)===f.Nominal&&x.Peruntukan===f.Peruntukan&&norm_(x.No_Pekerjaan)===norm_(f.No_Pekerjaan);});
+  if(dup)warnings.push('CEK DUPLIKAT: sudah ada mutasi dengan tanggal, jenis, peruntukan, dan nominal yang sama.');
+  f.Link_Bukti=upload_(ctx,fileInput_(p),f.ID_Mutasi);
+  var row=writeRecord_(ss,n,t,audit_(f),null);
+  return {id:f.ID_Mutasi,record:saved_(ss,n,row),warnings:warnings};
+}
+
+function canonicalUnit_(ss,sub,value) {
+  var c=code_(value,sub==='Maintenance Alat Kerja'?'Kode Alat':'Plat Kendaraan',true);
+  if(sub==='Maintenance Alat Kerja'){
+    var a=readTable_(ss,'Alat_Kerja').records.filter(function(x){return norm_(x.Kode_Alat)===c;})[0];
+    if(!a)invalid_('Kode alat belum terdaftar. Tambahkan alat di menu Alat & Mobil.');
+    return str_(a.Kode_Alat);
+  }
+  var v=readTable_(ss,'Kendaraan_Ops').records.filter(function(x){return norm_(x.Plat_Nomor)===c||norm_(x.ID_Unit)===c;})[0];
+  if(!v)invalid_('Kendaraan belum terdaftar. Tambahkan kendaraan di menu Alat & Mobil.');
+  return str_(v.Plat_Nomor);
+}
+
+function appendExpense_(ctx,t,f,file) {
+  var duplicates=t.records.filter(function(x){return isDuplicate_(x,f);});
+  f.Flag_Duplikat=duplicates.length?'CEK DUPLIKAT':'';
+  f.Status_Nota='Menyusul';f.Link_Foto_Nota='';f.Tgl_Upload_Nota='';
+  if(file){
+    f.Link_Foto_Nota=upload_(ctx,file,f.ID_Transaksi);
+    f.Status_Nota='Ada';f.Tgl_Upload_Nota=today_();
+  }
+  var row=writeRecord_(ctx.ss,'Pengeluaran_Ops',t,audit_(f),null);
+  var warnings=duplicates.length?['CEK DUPLIKAT: transaksi dengan tanggal, nominal, pos, dan lokasi/project yang sama sudah tercatat ('+duplicates.map(function(x){return x.ID_Transaksi;}).join(', ')+'). Transaksi tetap disimpan dan ditandai.']:[];
+  var balance=cash_(readTable_(ctx.ss,'Dana_Masuk_Setor').records,readTable_(ctx.ss,'Pengeluaran_Ops').records).saldoDiTangan;
+  if(balance<0)warnings.push('Saldo kas tercatat negatif. Periksa dana masuk atau catat reimbursement jika ada pengeluaran pribadi.');
+  return {id:f.ID_Transaksi,record:saved_(ctx.ss,'Pengeluaran_Ops',row),warnings:warnings,duplicate:duplicates.length>0};
+}
+
+function savePengeluaran_(ctx,p) {
+  var ss=ctx.ss,n='Pengeluaran_Ops',t=readTable_(ss,n);
+  var pos=choice_(p.Pos_Utama,OPTIONS_.pos,'Pos utama');
+  var sub=choice_(p.Sub_Pos,subOptions_(pos),'Sub-pos');
+  var purchase=sub==='Pembelian Unit / Item Proyek';
+  var f={
+    Tanggal:date_(p.Tanggal,'Tanggal',true,true,true),Pos_Utama:pos,Lokasi_Atau_Unit:'',
+    Nama_Project:'',Lokasi_Project:'',Sub_Pos:sub,
+    Qty:p.Qty===''||p.Qty===undefined||p.Qty===null?(purchase?number_(p.Qty,'Qty',false):1):number_(p.Qty,'Qty',false),
+    Satuan:text_(p.Satuan,'Satuan',purchase,40)||'paket',
+    Uraian:text_(p.Uraian,purchase?'Nama unit/item':'Uraian',true),
+    Nominal:money_(p.Nominal,'Nominal'),
+    Sisa_Material_Kembali:'',ID_Meter_Atau_Jatuh_Tempo:''
+  };
+  if(pos==='Kantor & Mess'){
+    f.Lokasi_Atau_Unit=choice_(p.Lokasi_Atau_Unit,OPTIONS_.kantor,'Lokasi kantor');
+    f.ID_Meter_Atau_Jatuh_Tempo=text_(p.ID_Meter_Atau_Jatuh_Tempo,'ID Meter / Jatuh Tempo',false,200);
+  }else if(pos==='Kendaraan & Alat'){
+    f.Lokasi_Atau_Unit=canonicalUnit_(ss,sub,p.Lokasi_Atau_Unit);
+    f.ID_Meter_Atau_Jatuh_Tempo=text_(p.ID_Meter_Atau_Jatuh_Tempo,'Jatuh Tempo',false,200);
+  }else{
+    f.Lokasi_Atau_Unit=projectKey_(p.No_Pekerjaan||p.Lokasi_Atau_Unit);
+    f.Nama_Project=text_(p.Nama_Project,'Nama Project',true,200);
+    f.Lokasi_Project=text_(p.Lokasi_Project,'Lokasi Project',true,300);
+    f.Sisa_Material_Kembali=text_(p.Sisa_Material_Kembali,'Sisa material kembali',false);
+    checkProject_(ss,f.Lokasi_Atau_Unit,f.Nama_Project,f.Lokasi_Project);
+  }
+  f.ID_Transaksi=newId_(ctx,'TRX',t,n);
+  return appendExpense_(ctx,t,f,fileInput_(p));
+}
+function checkProject_(ss,no,name,loc) {
+  var existing=null;
+  readTable_(ss,'Pengeluaran_Ops').records.some(function(x){
+    if(x.Pos_Utama==='Project'&&norm_(x.Lokasi_Atau_Unit)===norm_(no)){existing={name:x.Nama_Project,loc:x.Lokasi_Project};return true;}return false;
+  });
+  if(!existing)readTable_(ss,'Penugasan_Vendor').records.some(function(x){
+    if(norm_(x.No_Pekerjaan)===norm_(no)){existing={name:x.Nama_Project,loc:x.Lokasi_Project};return true;}return false;
+  });
+  if(existing&&(norm_(existing.name)!==norm_(name)||norm_(existing.loc)!==norm_(loc)))
+    invalid_('No. Pekerjaan '+no+' sudah terdaftar untuk '+existing.name+' — '+existing.loc+'. Gunakan nama dan lokasi project yang sama.');
+}
+
+function uploadNotaSusulan_(ctx,p) {
+  var ss=ctx.ss,n='Pengeluaran_Ops',t=readTable_(ss,n);
+  var old=find_(t,n,p.ID_Transaksi||p.id);
+  if(!missingReceipt_(old))invalid_('Transaksi ini sudah memiliki nota.');
+  var file=fileInput_(p);
+  if(!file)invalid_('Pilih foto nota yang akan diunggah.');
+  var link=upload_(ctx,file,old.ID_Transaksi);
+  var row=writeRecord_(ss,n,t,{Status_Nota:'Ada',Link_Foto_Nota:link,Tgl_Upload_Nota:today_()},old);
+  var task=linkedTask_(old.ID_Transaksi);
+  if(task){
+    var vt=readTable_(ss,'Penugasan_Vendor'),v=find_(vt,'Penugasan_Vendor',task);
+    writeRecord_(ss,'Penugasan_Vendor',vt,{Link_Bukti_Bayar:appendLinks_(v.Link_Bukti_Bayar,link)},v);
+  }
+  return {id:old.ID_Transaksi,record:saved_(ss,n,row),warnings:[]};
+}
+function appendLinks_(old,link) {
+  var a=str_(old).split(/\s+/).filter(Boolean);
+  if(link&&a.indexOf(link)<0)a.push(link);
+  return a.join('\n');
+}
+function merge_(old,p) {
+  var m=clean_(old||{});
+  Object.keys(p).forEach(function(k){if(k!=='_row')m[k]=p[k];});
+  return m;
+}
+function entity_(ctx,p,n,update) {
+  var t=readTable_(ctx.ss,n);
+  var key=HEADERS_[n][0];
+  var old=update?find_(t,n,p[key]||p.id):null;
+  return {t:t,old:old,m:merge_(old,p)};
+}
+function persistEntity_(ctx,n,e,f) {
+  f.Updated_At=now_();
+  var row=writeRecord_(ctx.ss,n,e.t,f,e.old);
+  return {id:f[HEADERS_[n][0]],record:saved_(ctx.ss,n,row),warnings:[]};
+}
+
+function saveAlatKerja_(ctx,p,update) {
+  var n='Alat_Kerja',e=entity_(ctx,p,n,update),m=e.m;
+  var id=e.old?e.old.Kode_Alat:(p.Kode_Alat?code_(p.Kode_Alat,'Kode Alat',true):newId_(ctx,'ALT',e.t,n));
+  if(!e.old){
+    if(e.t.records.some(function(x){return norm_(x.Kode_Alat)===norm_(id);}))invalid_('Kode alat sudah terdaftar.');
+    if(readTable_(ctx.ss,'Kendaraan_Ops').records.some(function(x){return norm_(x.Plat_Nomor)===norm_(id);}))invalid_('Kode alat sama dengan plat kendaraan.');
+  }
+  var f={
+    Kode_Alat:id,Nama_Alat:text_(m.Nama_Alat,'Nama Alat',true,200),
+    Kategori:text_(m.Kategori,'Kategori',true,100),
+    Lokasi_Pemegang:text_(m.Lokasi_Pemegang,'Lokasi / Pemegang',true,200),
+    Nama_Project_Terakhir:text_(m.Nama_Project_Terakhir,'Project terakhir',false,200),
+    Kondisi:choice_(m.Kondisi,OPTIONS_.kondisi,'Kondisi','Baik'),
+    Tgl_Cek_Terakhir:date_(update&&!has_(p,'Tgl_Cek_Terakhir')?'':m.Tgl_Cek_Terakhir,'Tanggal cek',true,true,true),
+    Checklist_Kembali:choice_(m.Checklist_Kembali,OPTIONS_.kembali,'Checklist kembali','Sudah Kembali'),
+    Catatan:text_(m.Catatan,'Catatan',false)
+  };
+  return persistEntity_(ctx,n,e,f);
+}
+function saveKendaraan_(ctx,p,update) {
+  var n='Kendaraan_Ops',e=entity_(ctx,p,n,update),m=e.m;
+  var plate=code_(m.Plat_Nomor,'Plat Nomor',true);
+  if(e.t.records.some(function(x){return x!==e.old&&norm_(x.Plat_Nomor)===plate;}))invalid_('Plat nomor sudah terdaftar.');
+  if(readTable_(ctx.ss,'Alat_Kerja').records.some(function(x){return norm_(x.Kode_Alat)===plate;}))invalid_('Plat nomor sama dengan kode alat.');
+  if(e.old&&norm_(e.old.Plat_Nomor)!==plate){
+    var used=readTable_(ctx.ss,'Pengeluaran_Ops').records.some(function(x){return x.Pos_Utama==='Kendaraan & Alat'&&norm_(x.Lokasi_Atau_Unit)===norm_(e.old.Plat_Nomor);});
+    if(used)invalid_('Plat nomor tidak dapat diubah karena sudah memiliki riwayat biaya.');
+  }
+  var f={
+    ID_Unit:e.old?e.old.ID_Unit:newId_(ctx,'KND',e.t,n),
+    Nama_Kendaraan:text_(m.Nama_Kendaraan,'Nama Kendaraan',true,200),
+    Plat_Nomor:plate,Jenis:choice_(m.Jenis,OPTIONS_.jenisKendaraan,'Jenis kendaraan'),
+    Pemegang_Lokasi:text_(m.Pemegang_Lokasi,'Pemegang / Lokasi',true,200),
+    KM_Terakhir:m.KM_Terakhir===''||m.KM_Terakhir===undefined||m.KM_Terakhir===null?0:number_(m.KM_Terakhir,'KM Terakhir',true,true),
+    Catatan:text_(m.Catatan,'Catatan',false)
+  };
+  ['Jatuh_Tempo_Pajak_Tahunan','Jatuh_Tempo_STNK_5Th','Jatuh_Tempo_KIR','Jadwal_Servis_Berikutnya'].forEach(function(k){f[k]=date_(m[k],k.replace(/_/g,' '),false);});
+  return persistEntity_(ctx,n,e,f);
+}
+function saveVendor_(ctx,p,update) {
+  var n='Vendor_Instalasi',e=entity_(ctx,p,n,update),m=e.m;
+  var f={
+    ID_Vendor:e.old?e.old.ID_Vendor:newId_(ctx,'VND',e.t,n),
+    Nama_Vendor:text_(m.Nama_Vendor,'Nama Vendor',true,200),
+    Bidang_Keahlian:text_(m.Bidang_Keahlian,'Bidang Keahlian',true,150),
+    Kota_Area:text_(m.Kota_Area,'Kota / Area',true,150),
+    Nama_CP:text_(m.Nama_CP,'Nama CP',true,150),
+    Jabatan_CP:text_(m.Jabatan_CP,'Jabatan CP',true,150),
+    No_WA_CP:phone_(m.No_WA_CP),
+    Alamat_Basecamp:text_(m.Alamat_Basecamp,'Alamat Basecamp',false,500),
+    Acuan_Tarif:text_(m.Acuan_Tarif,'Acuan Tarif',false,500),
+    Rating:choice_(m.Rating,OPTIONS_.rating,'Rating','Cukup'),
+    Catatan:text_(m.Catatan,'Catatan',false)
+  };
+  if(e.t.records.some(function(x){return x!==e.old&&norm_(x.Nama_Vendor)===norm_(f.Nama_Vendor)&&norm_(x.Kota_Area)===norm_(f.Kota_Area);}))invalid_('Vendor dengan nama dan kota yang sama sudah terdaftar.');
+  return persistEntity_(ctx,n,e,f);
+}
+
+function paymentStatus_(deal,paid,count,requested) {
+  if(paid===0)return 'Belum';
+  if(paid>=deal)return 'Lunas';
+  if(requested==='DP'||requested==='Termin')return requested;
+  return count>1?'Termin':'DP';
+}
+function savePenugasanVendor_(ctx,p,update) {
+  var ss=ctx.ss,n='Penugasan_Vendor',e=entity_(ctx,p,n,update),m=e.m;
+  var vendor=find_(readTable_(ss,'Vendor_Instalasi'),'Vendor_Instalasi',m.ID_Vendor);
+  var old=e.old;
+  var payment=0;
+  if(has_(p,'Pembayaran_Baru')&&p.Pembayaran_Baru!==''&&p.Pembayaran_Baru!==null)
+    payment=money_(p.Pembayaran_Baru,'Pembayaran baru',true);
+  else if(!update&&has_(p,'Sudah_Dibayar')&&p.Sudah_Dibayar!=='')
+    payment=money_(p.Sudah_Dibayar,'Pembayaran awal',true);
+  if(update&&has_(p,'Sudah_Dibayar')&&num_(p.Sudah_Dibayar)!==num_(old.Sudah_Dibayar))
+    invalid_('Gunakan kolom pembayaran baru untuk menambah pembayaran vendor.');
+
+  var id=old?old.ID_Tugas:newId_(ctx,'TGS',e.t,n);
+  var f={
+    ID_Tugas:id,
+    Tanggal:date_(m.Tanggal,'Tanggal penugasan',true,true,false),
+    ID_Vendor:vendor.ID_Vendor,
+    Nama_Vendor:old&&old.ID_Vendor===vendor.ID_Vendor?old.Nama_Vendor:vendor.Nama_Vendor,
+    Nama_CP:old&&old.ID_Vendor===vendor.ID_Vendor?old.Nama_CP:vendor.Nama_CP,
+    No_WA_CP:old&&old.ID_Vendor===vendor.ID_Vendor?old.No_WA_CP:vendor.No_WA_CP,
+    No_Pekerjaan:projectKey_(m.No_Pekerjaan),
+    Nama_Project:text_(m.Nama_Project,'Nama Project',true,200),
+    Lokasi_Project:text_(m.Lokasi_Project,'Lokasi Project',true,300),
+    Lingkup_Kerja:text_(m.Lingkup_Kerja,'Lingkup Kerja',true),
+    Nilai_Deal:money_(m.Nilai_Deal,'Nilai Deal'),
+    Sudah_Dibayar:(old?num_(old.Sudah_Dibayar):0)+payment,
+    Status_Kerja:choice_(m.Status_Kerja,OPTIONS_.statusKerja,'Status kerja','Terjadwal'),
+    Link_Bukti_Bayar:old?str_(old.Link_Bukti_Bayar):'',
+    Catatan:text_(m.Catatan,'Catatan',false)
+  };
+  if(old&&num_(old.Sudah_Dibayar)>0){
+    ['ID_Vendor','No_Pekerjaan','Nama_Project','Lokasi_Project'].forEach(function(k){
+      if(norm_(old[k])!==norm_(f[k]))invalid_('Vendor dan project tidak dapat diubah setelah ada pembayaran.');
+    });
+  }
+  checkProject_(ss,f.No_Pekerjaan,f.Nama_Project,f.Lokasi_Project);
+  if(f.Sudah_Dibayar>f.Nilai_Deal)invalid_('Total pembayaran melebihi nilai deal vendor.');
+  var file=fileInput_(p);
+  if(file&&!payment)invalid_('Isi nominal pembayaran baru untuk mengunggah bukti bayar.');
+  if(file)decodeFile_(file);
+
+  var et=readTable_(ss,'Pengeluaran_Ops');
+  var previous=et.records.filter(function(x){return linkedTask_(x.ID_Transaksi)===id;}).length;
+  f.Status_Bayar=paymentStatus_(f.Nilai_Deal,f.Sudah_Dibayar,previous+(payment?1:0),payment?p.Jenis_Pembayaran:(old?old.Status_Bayar:''));
+
+  var result={warnings:[]};
+  if(payment){
+    var suffix=ctx.requestId?sha256_(AUTH_USER_.email+'|'+ctx.action+'|'+ctx.requestId).slice(0,12).toUpperCase():uid_('X').slice(2);
+    var paymentId='VBY_'+id+'_'+suffix;
+    if(et.records.some(function(x){return x.ID_Transaksi===paymentId;}))invalid_('Pembayaran ini sudah tersimpan. Muat ulang data.');
+    var payDate=date_(p.Tanggal_Pembayaran,'Tanggal pembayaran',true,true,true);
+    var expense={
+      ID_Transaksi:paymentId,Tanggal:payDate,Pos_Utama:'Project',Lokasi_Atau_Unit:f.No_Pekerjaan,
+      Nama_Project:f.Nama_Project,Lokasi_Project:f.Lokasi_Project,Sub_Pos:'Pembayaran Vendor',
+      Qty:1,Satuan:'paket',Uraian:'Pembayaran vendor '+f.Nama_Vendor+' — '+f.Lingkup_Kerja,
+      Nominal:payment,Sisa_Material_Kembali:'',ID_Meter_Atau_Jatuh_Tempo:''
+    };
+    result=appendExpense_(ctx,et,expense,file);
+    f.Link_Bukti_Bayar=appendLinks_(f.Link_Bukti_Bayar,result.record.Link_Foto_Nota);
+  }
+  if(!old)audit_(f);
+  var row;
+  try { row=writeRecord_(ss,n,e.t,f,old); }
+  catch(err) {
+    if(payment){
+      var current=readTable_(ss,'Pengeluaran_Ops');
+      var added=current.records.filter(function(x){return x.ID_Transaksi===result.id;})[0];
+      if(added)current.sheet.getRange(added._row,1,1,HEADERS_.Pengeluaran_Ops.length).clearContent();
+    }
+    throw err;
+  }
+  if(!old&&!payment) {
+    var duplicates=e.t.records.filter(function(x){return x.ID_Vendor===f.ID_Vendor&&x.No_Pekerjaan===f.No_Pekerjaan&&num_(x.Nilai_Deal)===f.Nilai_Deal&&norm_(x.Lingkup_Kerja)===norm_(f.Lingkup_Kerja);});
+    if(duplicates.length)result.warnings.push('Terdapat penugasan vendor serupa pada project yang sama.');
+  }
+  return {id:id,record:saved_(ss,n,row),warnings:result.warnings,duplicate:!!result.duplicate};
+}
+
+function dispatchApi_(action,payload,token) {
+  try {
+    var p=payload===undefined||payload===null?{}:payload;
+    if(typeof p!=='object'||Array.isArray(p))invalid_('Payload harus berupa objek JSON.');
+    if(action==='login')return login_(p);
+    var user=verifyToken_(token);
+    var handlers={
+      saveMutasiKas:saveMutasiKas_,
+      savePengeluaran:savePengeluaran_,
+      uploadNotaSusulan:uploadNotaSusulan_,
+      saveAlatKerja:function(c,p){return saveAlatKerja_(c,p,false);},
+      updateAlatKerja:function(c,p){return saveAlatKerja_(c,p,true);},
+      saveKendaraan:function(c,p){return saveKendaraan_(c,p,false);},
+      updateKendaraan:function(c,p){return saveKendaraan_(c,p,true);},
+      saveVendor:function(c,p){return saveVendor_(c,p,false);},
+      updateVendor:function(c,p){return saveVendor_(c,p,true);},
+      savePenugasanVendor:function(c,p){return savePenugasanVendor_(c,p,false);},
+      updatePenugasanVendor:function(c,p){return savePenugasanVendor_(c,p,true);}
+    };
+    var previous=AUTH_USER_;
+    AUTH_USER_=user;
+    try {
+      if(action==='bootstrap')return {ok:true,data:bootstrap_(spreadsheet_(),p)};
+      if(action==='logout')return {ok:true,data:{}};
+      if(typeof action!=='string'||!has_(handlers,action))invalid_('Action tidak dikenal.');
+      if(user.role==='MANAJER')invalid_('Akun Manajer hanya memiliki akses pemantauan.');
+      return locked_(function(){
+        var ctx={ss:spreadsheet_(),files:[],action:action,requestId:text_(p.requestId,'Request ID',false,100)};
+        try {
+          var result=handlers[action](ctx,p);
+          SpreadsheetApp.flush();
+          return {ok:true,data:result};
+        }catch(err){
+          // Pertahankan file jika data terkait sudah terlanjur tercatat.
+          if(ctx.files.length){
+            try {
+              var links={};
+              readTable_(ctx.ss,'Pengeluaran_Ops').records.forEach(function(x){links[x.Link_Foto_Nota]=true;});
+              readTable_(ctx.ss,'Dana_Masuk_Setor').records.forEach(function(x){links[x.Link_Bukti]=true;});
+              ctx.files.forEach(function(file){
+                if(!links['https://drive.google.com/file/d/'+file.getId()+'/view'])file.setTrashed(true);
+              });
+            }catch(cleanupError){console.error(String(cleanupError));}
+          }
+          throw err;
+        }
+      });
+    }finally{AUTH_USER_=previous;}
+  }catch(e){return fail_(e);}
+}

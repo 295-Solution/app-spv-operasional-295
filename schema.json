@@ -1,0 +1,218 @@
+{
+  "headers": {
+    "Dana_Masuk_Setor": [
+      "ID_Mutasi",
+      "Tanggal",
+      "Jenis",
+      "Peruntukan",
+      "No_Pekerjaan",
+      "Nama_Project",
+      "Nominal",
+      "Keterangan",
+      "Link_Bukti",
+      "Diinput_Oleh",
+      "Timestamp"
+    ],
+    "Pengeluaran_Ops": [
+      "ID_Transaksi",
+      "Tanggal",
+      "Pos_Utama",
+      "Lokasi_Atau_Unit",
+      "Nama_Project",
+      "Lokasi_Project",
+      "Sub_Pos",
+      "Qty",
+      "Satuan",
+      "Uraian",
+      "Nominal",
+      "Status_Nota",
+      "Link_Foto_Nota",
+      "Tgl_Upload_Nota",
+      "Sisa_Material_Kembali",
+      "ID_Meter_Atau_Jatuh_Tempo",
+      "Flag_Duplikat",
+      "Diinput_Oleh",
+      "Timestamp"
+    ],
+    "Alat_Kerja": [
+      "Kode_Alat",
+      "Nama_Alat",
+      "Kategori",
+      "Lokasi_Pemegang",
+      "Nama_Project_Terakhir",
+      "Kondisi",
+      "Tgl_Cek_Terakhir",
+      "Checklist_Kembali",
+      "Total_Biaya_Servis",
+      "Catatan",
+      "Updated_At"
+    ],
+    "Kendaraan_Ops": [
+      "ID_Unit",
+      "Nama_Kendaraan",
+      "Plat_Nomor",
+      "Jenis",
+      "Pemegang_Lokasi",
+      "Jatuh_Tempo_Pajak_Tahunan",
+      "Jatuh_Tempo_STNK_5Th",
+      "Jatuh_Tempo_KIR",
+      "Jadwal_Servis_Berikutnya",
+      "KM_Terakhir",
+      "Total_Biaya_Unit",
+      "Catatan",
+      "Updated_At"
+    ],
+    "Vendor_Instalasi": [
+      "ID_Vendor",
+      "Nama_Vendor",
+      "Bidang_Keahlian",
+      "Kota_Area",
+      "Nama_CP",
+      "Jabatan_CP",
+      "No_WA_CP",
+      "Alamat_Basecamp",
+      "Acuan_Tarif",
+      "Rating",
+      "Catatan",
+      "Updated_At"
+    ],
+    "Penugasan_Vendor": [
+      "ID_Tugas",
+      "Tanggal",
+      "ID_Vendor",
+      "Nama_Vendor",
+      "Nama_CP",
+      "No_WA_CP",
+      "No_Pekerjaan",
+      "Nama_Project",
+      "Lokasi_Project",
+      "Lingkup_Kerja",
+      "Nilai_Deal",
+      "Sudah_Dibayar",
+      "Sisa_Bayar",
+      "Status_Bayar",
+      "Status_Kerja",
+      "Link_Bukti_Bayar",
+      "Catatan",
+      "Diinput_Oleh",
+      "Timestamp"
+    ]
+  },
+  "options": {
+    "pos": [
+      "Kantor & Mess",
+      "Kendaraan & Alat",
+      "Project"
+    ],
+    "kantor": [
+      "Office Head Nologaten",
+      "Office Maguwo"
+    ],
+    "jenisMutasi": [
+      "Dana Masuk",
+      "Setor Balik Sisa",
+      "Reimburse"
+    ],
+    "peruntukan": [
+      "Kantor & Mess",
+      "Kendaraan & Alat",
+      "Project",
+      "Umum"
+    ],
+    "subKantor": [
+      "Listrik",
+      "Gas",
+      "Galon Aqua",
+      "Sampah Bulanan",
+      "Retribusi Warga",
+      "Konsumsi",
+      "Transport Rutin",
+      "Lainnya"
+    ],
+    "subKendaraan": [
+      "Servis Kendaraan",
+      "Pajak / KIR",
+      "Oli / Ban",
+      "Maintenance Alat Kerja"
+    ],
+    "subProject": [
+      "Transportasi/BBM/Tol",
+      "Makan/Konsumsi",
+      "Penginapan",
+      "Pengiriman",
+      "Material Tambahan",
+      "Pembayaran Vendor",
+      "Pembelian Unit / Item Proyek"
+    ],
+    "statusNota": [
+      "Ada",
+      "Menyusul"
+    ],
+    "kategoriAlat": [
+      "Alat Tangan",
+      "Alat Listrik",
+      "Alat Ukur",
+      "Alat Instalasi",
+      "Alat K3",
+      "Lainnya"
+    ],
+    "kondisi": [
+      "Baik",
+      "Perlu Servis",
+      "Rusak",
+      "Hilang"
+    ],
+    "kembali": [
+      "Sudah Kembali",
+      "Di Site",
+      "Servis"
+    ],
+    "jenisKendaraan": [
+      "Mobil",
+      "Motor"
+    ],
+    "bidangVendor": [
+      "Sipil / Pondasi",
+      "Pengelasan",
+      "Elektrikal",
+      "Instalasi Gate",
+      "Instalasi Videotron",
+      "Jaringan / Fiber",
+      "Sewa Alat",
+      "Lainnya"
+    ],
+    "rating": [
+      "Rekomendasi",
+      "Cukup",
+      "Hindari"
+    ],
+    "statusBayar": [
+      "Belum",
+      "DP",
+      "Termin",
+      "Lunas"
+    ],
+    "statusKerja": [
+      "Terjadwal",
+      "On Progress",
+      "Selesai",
+      "Komplain"
+    ],
+    "satuan": [
+      "unit",
+      "pcs",
+      "set",
+      "tabung",
+      "galon",
+      "liter",
+      "orang",
+      "hari",
+      "malam",
+      "kali",
+      "paket",
+      "meter",
+      "kg",
+      "bulan"
+    ]
+  }
+}
