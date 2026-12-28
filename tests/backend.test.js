@@ -148,3 +148,79 @@ test('inventaris alat, kendaraan, biaya servis, dan alarm jatuh tempo',()=>{
  ok('savePengeluaran',expense({Sub_Pos:'Gas',Nominal:20000}));
  assert.ok(!ok('bootstrap').summary.alarm.jatuhTempo.some(x=>x.judul.startsWith('Gas')&&x.tanggal===m.ctx.today_()));
 });
+
+test('satuan tersedia minimal 40 pilihan unik dan menerima satuan manual',()=>{
+ const {ok}=setup();
+ const b=ok('bootstrap');
+ assert.ok(b.options.satuan.length>=40);
+ assert.equal(new Set(b.options.satuan).size,b.options.satuan.length);
+ for(const u of ['unit','pcs','buah','rim','m2','m3','jerigen','karung','trip','rit','titik','ls / borongan'])assert.ok(b.options.satuan.includes(u),u);
+ const custom=ok('savePengeluaran',expense({Satuan:'kontainer khusus'}));
+ assert.equal(custom.record.Satuan,'kontainer khusus');
+});
+
+test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=>{
+ const {m,ok,bad,today,period,day}=setup();
+ const manager=m.login(1);
+ const log=(o={})=>({Tanggal:today,Fokus_Aktivitas:['Operasional Kantor Nologaten & Maguwo','Briefing / K3 & Absensi Tim'],Status_Kantor_Nologaten:'Aman',Status_Kantor_Maguwo:'Perlu Tindak Lanjut',Briefing_K3:'Sudah',Tim_Hadir:'5',Ringkasan_Pekerjaan:'Pemeriksaan kedua kantor',Kendala_Eskalasi:'AC Maguwo perlu servis',Rencana_Besok:'Panggil teknisi AC',...o});
+ assert.deepEqual(ok('bootstrap').logHarian,[]);
+ bad('saveLogHarian',log(),'invalid');
+ bad('saveLogHarian',log({Fokus_Aktivitas:[]}));
+ bad('saveLogHarian',log({Fokus_Aktivitas:['Tidak dikenal']}));
+ bad('saveLogHarian',log({Status_Kantor_Nologaten:'Tutup'}));
+ bad('saveLogHarian',log({Briefing_K3:'Mungkin'}));
+ bad('saveLogHarian',log({Ringkasan_Pekerjaan:''}));
+ bad('saveLogHarian',log({Tanggal:day(1)}));
+ bad('saveLogHarian',log({Tanggal:'2026-02-30'}));
+ bad('saveLogHarian',log(),manager);
+
+ const a=ok('saveLogHarian',log({PIC_SPV:'Palsu',Periode:'2000-01',Jam_Kirim:'00:00',Catatan_Manajer:'Tidak boleh'}));
+ assert.equal(a.id,'LHO_'+today.replace(/-/g,'')+'_001');
+ assert.equal(a.record.Periode,period);
+ assert.match(a.record.Jam_Kirim,/^\d{2}:\d{2} WIB$/);
+ assert.equal(a.record.PIC_SPV,'SPV_OPS');
+ assert.equal(a.record.Tim_Hadir,'5');
+ assert.equal(a.record.Catatan_Manajer,'');
+ assert.equal(a.record.Fokus_Aktivitas,'Operasional Kantor Nologaten & Maguwo, Briefing / K3 & Absensi Tim');
+
+ const b=ok('saveLogHarian',log({Kendala_Eskalasi:'=1+1'}));
+ assert.equal(b.id,'LHO_'+today.replace(/-/g,'')+'_002');
+ assert.equal(b.record.Kendala_Eskalasi,'=1+1');
+ const old=ok('saveLogHarian',log({Tanggal:'2026-01-15'}));
+ assert.equal(old.record.Periode,'2026-01');
+
+ bad('saveLogHarian',{ID_Log:a.id,Catatan_Manajer:'Coba ubah',Ringkasan_Pekerjaan:'Diubah'},manager);
+ const note=ok('saveLogHarian',{ID_Log:a.id,Catatan_Manajer:'Segera tindak lanjuti.'},manager);
+ assert.equal(note.record.Catatan_Manajer,'Segera tindak lanjuti.');
+ assert.equal(note.record.Ringkasan_Pekerjaan,'Pemeriksaan kedua kantor');
+ bad('savePengeluaran',expense(),manager);
+
+ const edited=ok('saveLogHarian',{ID_Log:a.id,Ringkasan_Pekerjaan:'Pemeriksaan selesai',Catatan_Manajer:'Timpa'});
+ assert.equal(edited.id,a.id);
+ assert.equal(edited.record.Ringkasan_Pekerjaan,'Pemeriksaan selesai');
+ assert.equal(edited.record.Catatan_Manajer,'Segera tindak lanjuti.');
+ assert.equal(edited.record.Periode,period);
+
+ const moved=ok('saveLogHarian',{ID_Log:b.id,Tanggal:'2026-01-16'});
+ assert.equal(moved.record.Periode,'2026-01');
+
+ const users=JSON.parse(m.props.ALLOWED_USERS_JSON);
+ users.push({...users[0],email:'other@example.test',name:'SPV Lain'});
+ m.props.ALLOWED_USERS_JSON=JSON.stringify(users);
+ const other=m.call('login',{email:'other@example.test',pin:'111222'});
+ assert.equal(other.ok,true,other.error);
+ bad('saveLogHarian',{ID_Log:a.id,Ringkasan_Pekerjaan:'Bukan milik saya'},other.data.token);
+
+ m.ctx.setAkunFinance('finance@example.test','555666');
+ const f=m.call('login',{email:'finance@example.test',pin:'555666'});
+ bad('saveLogHarian',log(),f.data.token);
+
+ const boot=ok('bootstrap',{period},manager);
+ assert.equal(boot.logHarian.length,3);
+ assert.equal(boot.logHarian[0].ID_Log,a.id);
+ assert.deepEqual(boot.logHarian.map(x=>x.Tanggal),boot.logHarian.map(x=>x.Tanggal).slice().sort().reverse());
+ assert.deepEqual(boot.logHarianPeriode.map(x=>x.ID_Log),boot.logHarian.filter(x=>x.Tanggal.slice(0,7)===period).map(x=>x.ID_Log));
+ const jan=ok('bootstrap',{period:'2026-01'});
+ assert.deepEqual(jan.logHarianPeriode.map(x=>x.ID_Log),[b.id,old.id]);
+ assert.equal(m.sheets.Log_Harian_Ops.rows.length,4);
+});

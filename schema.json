@@ -96,6 +96,22 @@
       "Catatan",
       "Diinput_Oleh",
       "Timestamp"
+    ],
+    "Log_Harian_Ops": [
+      "ID_Log",
+      "Tanggal",
+      "Periode",
+      "Jam_Kirim",
+      "PIC_SPV",
+      "Fokus_Aktivitas",
+      "Status_Kantor_Nologaten",
+      "Status_Kantor_Maguwo",
+      "Briefing_K3",
+      "Tim_Hadir",
+      "Ringkasan_Pekerjaan",
+      "Kendala_Eskalasi",
+      "Rencana_Besok",
+      "Catatan_Manajer"
     ]
   },
   "options": {
@@ -201,18 +217,67 @@
     "satuan": [
       "unit",
       "pcs",
+      "buah",
       "set",
-      "tabung",
-      "galon",
+      "pasang",
+      "paket",
+      "ls / borongan",
+      "dus",
+      "box",
+      "karton",
+      "pack",
+      "bungkus",
+      "rim",
+      "roll",
+      "batang",
+      "lembar",
+      "meter",
+      "cm",
+      "m2",
+      "m3",
+      "kg",
+      "gram",
       "liter",
+      "ml",
+      "galon",
+      "tabung",
+      "botol",
+      "kaleng",
+      "jerigen",
+      "sak",
+      "karung",
+      "ikat",
+      "porsi",
       "orang",
+      "jam",
       "hari",
       "malam",
+      "minggu",
+      "bulan",
+      "tahun",
       "kali",
-      "paket",
-      "meter",
-      "kg",
-      "bulan"
+      "trip",
+      "rit",
+      "titik"
+    ],
+    "fokusAktivitasOps": [
+      "Operasional Kantor Nologaten & Maguwo",
+      "Belanja & Audit Nota Proyek",
+      "Cek / Maintenance Alat Kerja",
+      "Cek / Servis Kendaraan Operasional",
+      "Koordinasi Vendor Instalasi",
+      "Pengiriman & Logistik Proyek",
+      "Briefing / K3 & Absensi Tim",
+      "Administrasi & Rekap Kas"
+    ],
+    "statusKantor": [
+      "Aman",
+      "Perlu Tindak Lanjut"
+    ],
+    "briefingK3": [
+      "Sudah",
+      "Tidak Ada Lapangan",
+      "Belum"
     ]
   }
 }

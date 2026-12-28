@@ -108,7 +108,25 @@ var HEADERS_ = {
     "Diinput_Oleh",
     "Timestamp"
   ]
+,
+  "Log_Harian_Ops": [
+    "ID_Log",
+    "Tanggal",
+    "Periode",
+    "Jam_Kirim",
+    "PIC_SPV",
+    "Fokus_Aktivitas",
+    "Status_Kantor_Nologaten",
+    "Status_Kantor_Maguwo",
+    "Briefing_K3",
+    "Tim_Hadir",
+    "Ringkasan_Pekerjaan",
+    "Kendala_Eskalasi",
+    "Rencana_Besok",
+    "Catatan_Manajer"
+  ]
 };
+var SHEETS_ = HEADERS_;
 var OPTIONS_ = {
   "pos": [
     "Kantor & Mess",
@@ -212,18 +230,67 @@ var OPTIONS_ = {
   "satuan": [
     "unit",
     "pcs",
+    "buah",
     "set",
-    "tabung",
-    "galon",
+    "pasang",
+    "paket",
+    "ls / borongan",
+    "dus",
+    "box",
+    "karton",
+    "pack",
+    "bungkus",
+    "rim",
+    "roll",
+    "batang",
+    "lembar",
+    "meter",
+    "cm",
+    "m2",
+    "m3",
+    "kg",
+    "gram",
     "liter",
+    "ml",
+    "galon",
+    "tabung",
+    "botol",
+    "kaleng",
+    "jerigen",
+    "sak",
+    "karung",
+    "ikat",
+    "porsi",
     "orang",
+    "jam",
     "hari",
     "malam",
+    "minggu",
+    "bulan",
+    "tahun",
     "kali",
-    "paket",
-    "meter",
-    "kg",
-    "bulan"
+    "trip",
+    "rit",
+    "titik"
+  ],
+  "fokusAktivitasOps": [
+    "Operasional Kantor Nologaten & Maguwo",
+    "Belanja & Audit Nota Proyek",
+    "Cek / Maintenance Alat Kerja",
+    "Cek / Servis Kendaraan Operasional",
+    "Koordinasi Vendor Instalasi",
+    "Pengiriman & Logistik Proyek",
+    "Briefing / K3 & Absensi Tim",
+    "Administrasi & Rekap Kas"
+  ],
+  "statusKantor": [
+    "Aman",
+    "Perlu Tindak Lanjut"
+  ],
+  "briefingK3": [
+    "Sudah",
+    "Tidak Ada Lapangan",
+    "Belum"
   ]
 };
 var FORMULAS_ = {
@@ -746,7 +813,10 @@ function buildSummary_(db,period,today) {
 
 function loadDb_(ss) {
   var db={};
-  Object.keys(HEADERS_).forEach(function(n){db[n]=readTable_(ss,n).records;});
+  Object.keys(HEADERS_).forEach(function(n){
+    if(n==='Log_Harian_Ops'&&!ss.getSheetByName(n))db[n]=[];
+    else db[n]=readTable_(ss,n).records;
+  });
   db.master=masterData_(ss);
   db.Alat_Kerja.forEach(function(a){
     a.Total_Biaya_Servis=sum_(db.Pengeluaran_Ops.filter(function(x){return x.Pos_Utama==='Kendaraan & Alat'&&norm_(x.Lokasi_Atau_Unit)===norm_(a.Kode_Alat);}),'Nominal');
@@ -766,12 +836,14 @@ function bootstrap_(ss,p) {
   }
   if(!validPeriod_(period))invalid_('Periode harus berformat YYYY-MM.');
   var db=loadDb_(ss),today=today_(),summary=buildSummary_(db,period,today);
+  var logs=db.Log_Harian_Ops.slice().sort(function(a,b){return str_(b.Tanggal).localeCompare(str_(a.Tanggal))||str_(b.Jam_Kirim).localeCompare(str_(a.Jam_Kirim))||b._row-a._row;}).map(clean_);
   var newest=function(a){return a.slice().sort(function(x,y){return str_(y.Tanggal).localeCompare(str_(x.Tanggal))||y._row-x._row;}).map(clean_);};
   return {
     user:AUTH_USER_,period:period,today:today,summary:summary,
     mutasi:newest(db.Dana_Masuk_Setor),pengeluaran:newest(db.Pengeluaran_Ops),
     alat:db.Alat_Kerja.map(clean_),kendaraan:db.Kendaraan_Ops.map(clean_),
     vendor:db.Vendor_Instalasi.map(clean_),penugasan:newest(db.Penugasan_Vendor),
+    logHarian:logs,logHarianPeriode:logs.filter(function(l){return str_(l.Tanggal).slice(0,7)===period;}),
     master:db.master,options:OPTIONS_
   };
 }
@@ -1062,6 +1134,85 @@ function savePenugasanVendor_(ctx,p,update) {
   return {id:id,record:saved_(ss,n,row),warnings:result.warnings,duplicate:!!result.duplicate};
 }
 
+function logTable_(ss) {
+  var n='Log_Harian_Ops';
+  if(!ss.getSheetByName(n)){
+    var sh=ss.insertSheet(n);
+    sh.getRange(1,1,1,HEADERS_[n].length).setValues([HEADERS_[n]]);
+    sh.setFrozenRows(1);
+  }
+  return readTable_(ss,n);
+}
+function saveLogHarian_(ctx,p) {
+  var ss=ctx.ss,n='Log_Harian_Ops',user=AUTH_USER_;
+  var editId=text_(p.ID_Log||p.id||'','ID Log',false,100);
+  if(user.role==='MANAJER'){
+    if(!editId)invalid_('Manajer hanya dapat menambahkan catatan pada log harian yang sudah ada.');
+    var allowed=['ID_Log','id','Catatan_Manajer','requestId'];
+    Object.keys(p).forEach(function(k){if(allowed.indexOf(k)<0)invalid_('Manajer hanya dapat mengisi Catatan Manajer.');});
+    if(!has_(p,'Catatan_Manajer'))invalid_('Catatan Manajer wajib disertakan.');
+    var mt=readTable_(ss,n),ml=find_(mt,n,editId);
+    var note=text_(p.Catatan_Manajer,'Catatan Manajer',false,2000);
+    var mr=writeRecord_(ss,n,mt,{Catatan_Manajer:note},ml);
+    return {id:ml.ID_Log,record:saved_(ss,n,mr),warnings:[]};
+  }
+  if(user.role!=='SPV_OPS')invalid_('Hanya SPV Operasional yang dapat mengisi log harian.');
+  var t=logTable_(ss),old=editId?find_(t,n,editId):null;
+  if(old&&str_(old.PIC_SPV)!==str_(user.name))invalid_('Anda hanya dapat mengedit log harian milik sendiri.');
+  var cache=null,cacheKey='';
+  if(!old&&ctx.requestId&&typeof CacheService!=='undefined'){
+    cache=CacheService.getScriptCache();
+    cacheKey='LHO_'+sha256_(user.email+'|'+ctx.requestId);
+    if(cache.get(cacheKey))invalid_('Permintaan ini sudah tersimpan. Muat ulang data untuk melihat hasilnya.');
+  }
+  var m=old?merge_(old,p):p;
+  var tanggal=date_(m.Tanggal,'Tanggal',true,true,true);
+  var raw=m.Fokus_Aktivitas;
+  if(typeof raw==='string')raw=raw.split(',').map(function(x){return x.trim();}).filter(Boolean);
+  if(!Array.isArray(raw)||!raw.length)invalid_('Pilih minimal satu fokus aktivitas.');
+  var fokus=[];
+  raw.forEach(function(x){
+    var c=choice_(x,OPTIONS_.fokusAktivitasOps,'Fokus aktivitas');
+    if(fokus.indexOf(c)<0)fokus.push(c);
+  });
+  var f={
+    Tanggal:tanggal,
+    Periode:tanggal.slice(0,7),
+    Jam_Kirim:Utilities.formatDate(new Date(),APP_TZ_,'HH:mm')+' WIB',
+    PIC_SPV:user.name,
+    Fokus_Aktivitas:fokus.join(', '),
+    Status_Kantor_Nologaten:choice_(m.Status_Kantor_Nologaten,OPTIONS_.statusKantor,'Status kantor Nologaten'),
+    Status_Kantor_Maguwo:choice_(m.Status_Kantor_Maguwo,OPTIONS_.statusKantor,'Status kantor Maguwo'),
+    Briefing_K3:choice_(m.Briefing_K3,OPTIONS_.briefingK3,'Briefing K3'),
+    Tim_Hadir:text_(m.Tim_Hadir,'Tim hadir',true,500),
+    Ringkasan_Pekerjaan:text_(m.Ringkasan_Pekerjaan,'Ringkasan pekerjaan',true,2000),
+    Kendala_Eskalasi:text_(m.Kendala_Eskalasi,'Kendala / eskalasi',false,2000),
+    Rencana_Besok:text_(m.Rencana_Besok,'Rencana besok',true,2000)
+  };
+  if(!old){
+    var prefix='LHO_'+tanggal.split('-').join('')+'_',max=0;
+    t.records.forEach(function(r){
+      var id=str_(r.ID_Log);
+      if(id.indexOf(prefix)===0){
+        var seq=Number(id.slice(prefix.length));
+        if(isFinite(seq)&&seq>max)max=seq;
+      }
+    });
+    var next=String(max+1);
+    while(next.length<3)next='0'+next;
+    f.ID_Log=prefix+next;
+    f.Catatan_Manajer='';
+  }
+  var idSaved=old?old.ID_Log:f.ID_Log;
+  /* Simpan periode dan jam sebagai teks agar tidak diubah menjadi tanggal oleh Spreadsheet. */
+  f.Periode="'"+f.Periode;
+  f.Jam_Kirim="'"+f.Jam_Kirim;
+  if(new RegExp("^[0-9]+([.,][0-9]+)?$","").test(f.Tim_Hadir))f.Tim_Hadir="'"+f.Tim_Hadir;
+  var row=writeRecord_(ss,n,t,f,old);
+  if(cache)cache.put(cacheKey,idSaved,21600);
+  return {id:idSaved,record:saved_(ss,n,row),warnings:[]};
+}
+
 function dispatchApi_(action,payload,token) {
   try {
     var p=payload===undefined||payload===null?{}:payload;
@@ -1069,6 +1220,7 @@ function dispatchApi_(action,payload,token) {
     if(action==='login')return login_(p);
     var user=verifyToken_(token);
     var handlers={
+      saveLogHarian:saveLogHarian_,
       saveMutasiKas:saveMutasiKas_,
       savePengeluaran:savePengeluaran_,
       uploadNotaSusulan:uploadNotaSusulan_,
@@ -1087,7 +1239,7 @@ function dispatchApi_(action,payload,token) {
       if(action==='bootstrap')return {ok:true,data:bootstrap_(spreadsheet_(),p)};
       if(action==='logout')return {ok:true,data:{}};
       if(typeof action!=='string'||!has_(handlers,action))invalid_('Action tidak dikenal.');
-      if(user.role==='MANAJER')invalid_('Akun Manajer hanya memiliki akses pemantauan.');
+      if(user.role==='MANAJER'&&action!=='saveLogHarian')invalid_('Akun Manajer hanya memiliki akses pemantauan.');
       return locked_(function(){
         var ctx={ss:spreadsheet_(),files:[],action:action,requestId:text_(p.requestId,'Request ID',false,100)};
         try {

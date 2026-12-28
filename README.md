@@ -26,7 +26,8 @@ Tambahkan sementara Script Properties `FINANCE_EMAIL` dan `FINANCE_PIN`, lalu ja
 - Saldo kas = Dana Masuk + Reimburse − Pengeluaran − Setor Balik Sisa.
 - Setiap pembayaran penugasan vendor otomatis membuat satu transaksi `VBY_` di `Pengeluaran_Ops`. Jangan mencatat pembayaran yang sama secara manual.
 - Rekap project menggabungkan pengeluaran langsung dan pembayaran vendor tanpa penghitungan ganda.
-- Manajer hanya dapat memantau. SPV Operasional dan Finance dapat mencatat data.
+- Manajer dapat memantau seluruh data dan menambahkan Catatan Manajer pada Log Harian. SPV Operasional dan Finance dapat mencatat data.
+- Log Harian disimpan di tab Log_Harian_Ops. Hanya SPV Operasional yang dapat membuat dan mengedit log hariannya sendiri. Ekspor CSV mencakup Log Harian pada periode terpilih.
 - Plafon bulanan, tanggal jatuh tempo (1–31), dan ID meter kantor diisi pada `Master_Referensi`. Nilai awal dikosongkan karena belum ditetapkan.
 - Rata-rata kebutuhan kantor dihitung sejak bulan pertama pengeluaran kantor hingga bulan terpilih, termasuk bulan tanpa pengeluaran.
 - Bukti diunggah ke folder Google Drive **Bukti Nota Kas Operasional 295**. Setiap file dapat dilihat oleh siapa saja yang memiliki tautannya.
@@ -37,3 +38,8 @@ Tambahkan sementara Script Properties `FINANCE_EMAIL` dan `FINANCE_PIN`, lalu ja
 node --test tests/backend.test.js
 node tests/browser.test.js
 ```
+
+## Versi 1.1
+
+- 44 pilihan Satuan, dengan opsi mengetik satuan khusus.
+- Menu Log Harian untuk pencatatan aktivitas, kondisi kantor, briefing K3, kendala, dan rencana berikutnya.

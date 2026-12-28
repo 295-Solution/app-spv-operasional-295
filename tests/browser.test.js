@@ -82,10 +82,101 @@ assert.equal(call('bootstrap',{}).summary.projects[0].pembelianUnit,450000);
   assert.equal(await ev("document.getElementById('modal').open"),true,action);
   await click('close');
  }
+
+ await click('nav','log');
+ assert.match(await ev("document.getElementById('content').textContent"),/Belum Diisi/);
+ await click('new-log');
+ await ev("(()=>{const set=(n,v)=>{document.getElementById('f-'+n).value=v;};set('Briefing_K3','Sudah');set('Status_Kantor_Maguwo','Perlu Tindak Lanjut');set('Tim_Hadir','5 orang');set('Ringkasan_Pekerjaan','Pekerjaan pengujian '+ 'X'.repeat(180));set('Kendala_Eskalasi','AC perlu diperbaiki');set('Rencana_Besok','Servis AC besok');document.getElementById('entityForm').requestSubmit();})()");
+ await wait();
+ assert.equal(await ev("document.getElementById('formError').hidden"),false,'focus required');
+ await ev("(()=>{const c=document.querySelectorAll('[data-multi-name=Fokus_Aktivitas]');c[0].click();c[2].click();document.getElementById('entityForm').requestSubmit();})()");
+ await wait(400);
+ assert.equal(await ev("document.getElementById('modal').open"),false,'daily log saved');
+ let savedLogs=call('bootstrap',{}).logHarian;
+ assert.equal(savedLogs.length,1);
+ assert.equal(savedLogs[0].Fokus_Aktivitas.split(', ').length,2);
+ assert.match(await ev("document.getElementById('content').textContent"),/Sudah Diisi/);
+ assert.match(await ev("document.getElementById('content').textContent"),/AC perlu diperbaiki/);
+ const summary=await ev("dailyActivity()");
+ assert.equal(summary.expenses.length,3);
+ assert.equal(summary.total,900000);
+ assert.equal(summary.pending.length,2);
+ assert.equal(summary.alat,1);
+ assert.equal(summary.kendaraan,1);
+ assert.equal(summary.vendor,1);
+ assert.equal(summary.tugas,1);
+
+ await ev("document.querySelector('[data-action=edit-log]').click()");
+ assert.equal(await ev("document.querySelectorAll('[data-multi-name=Fokus_Aktivitas]:checked').length"),2);
+ await ev("document.getElementById('f-Rencana_Besok').value='Rencana diperbarui';document.getElementById('entityForm').requestSubmit()");
+ await wait(400);
+ assert.equal(call('bootstrap',{}).logHarian.length,1);
+ assert.equal(call('bootstrap',{}).logHarian[0].Rencana_Besok,'Rencana diperbarui');
+
+ const expectedUnits=require('../schema.json').options.satuan;
+ for(const legacy of [false,true]){
+  if(legacy)await ev("data.options.satuan=['unit','pcs'];delete data.options.fokusAktivitasOps;");
+  await click('new-expense');
+  const unitLists=await ev("({list:[...document.querySelectorAll('#f-Satuan-list option')].map(o=>o.value),select:[...document.querySelectorAll('#f-Satuan-select option')].map(o=>o.value).filter(Boolean)})");
+  assert.deepEqual(unitLists.list,expectedUnits);
+  assert.deepEqual(unitLists.select,expectedUnits);
+  assert.ok(unitLists.list.length>=40);
+  await ev("(()=>{const s=document.getElementById('f-Satuan-select');s.value='rim';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  assert.equal(await ev("document.getElementById('f-Satuan').value"),'rim');
+  await ev("(()=>{const s=document.getElementById('f-Satuan');s.value='kontainer';s.dispatchEvent(new Event('input',{bubbles:true}));collect();})()");
+  assert.equal(await ev("modalState.values.Satuan"),'kontainer');
+  await click('close');
+ }
+ await ev("(async()=>{await load();})()");
+
+ const csv=await ev("(()=>{let content='';const Original=Blob;window.Blob=function(parts,o){content=parts.join('');return new Original(parts,o);};const original=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){};try{exportCSV();}finally{window.Blob=Original;HTMLAnchorElement.prototype.click=original;}return content;})()");
+ assert.ok(csv.includes('"Log Harian"'));
+ assert.ok(csv.includes('"Rencana diperbarui"'));
+
+ for(const w of [320,390,768,1280]){
+  await viewport(w,w<800?844:800);
+  for(const p of ['dashboard','log','kas','alat','vendor']){
+   await click('nav',p);await wait(60);
+   const size=await ev("({w:innerWidth,s:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)})");
+   assert.ok(size.s<=size.w,p+' strict overflow '+JSON.stringify(size));
+  }
+  await click('nav','log');
+  const nav=await ev("(()=>{const bs=[...document.querySelectorAll('#nav button')];return bs.map(b=>{const r=b.getBoundingClientRect();return {text:b.textContent,left:r.left,right:r.right,top:r.top,bottom:r.bottom,sw:b.scrollWidth,cw:b.clientWidth};});})()");
+  assert.equal(nav.length,5);
+  nav.forEach((b,i)=>{
+   assert.ok(b.left>=0&&b.right<=w, 'nav bounds '+w+' '+JSON.stringify(b));
+   assert.ok(b.sw<=b.cw+1,'nav text overflow '+w+' '+JSON.stringify(b));
+   if(i&&w<=800){assert.ok(nav[i-1].right<=b.left+0.5,'nav overlap '+w);assert.ok(Math.abs(nav[i-1].top-b.top)<1,'nav row '+w);}
+  });
+  await ev("window.scrollTo(0,0)");
+  let shotLog=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+  fs.writeFileSync('/tmp/ops-log-'+w+'.png',Buffer.from(shotLog.result.data,'base64'));
+  for(const action of ['new-log','new-expense']){
+   await click(action);await wait(60);
+   const modal=await ev("(()=>{const d=document.getElementById('modal');const b=document.getElementById('modalBody');return {w:d.clientWidth,s:d.scrollWidth,bw:b.clientWidth,bs:b.scrollWidth,doc:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)};})()");
+   assert.ok(modal.s<=modal.w&&modal.bs<=modal.bw&&modal.doc<=w,action+' overflow '+w+' '+JSON.stringify(modal));
+   if(action==='new-log'&&w===390){const sh=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/ops-log-form-390.png',Buffer.from(sh.result.data,'base64'));}
+   await click('close');
+  }
+ }
+ await ev("(async()=>{period='2026-01';await load();})()");
+ assert.match(await ev("document.getElementById('content').textContent"),/Belum ada log harian pada periode 2026-01/);
+ await ev("(async()=>{period=currentMonth();await load();})()");
+ await viewport(1280,800);
  await ev("(async()=>{showLogin();const r=await api('login',{email:'manager@example.test',pin:'333444'});store(r.token);await load();})()");
  assert.equal(await ev("document.querySelectorAll('[data-action=new-expense]:not([hidden])').length"),0);
+
+ await click('nav','log');
+ assert.equal(await ev("document.querySelectorAll('[data-action=new-log],[data-action=edit-log]').length"),0);
+ await ev("document.querySelector('[data-action=note-log]').click()");
+ await ev("document.getElementById('f-Catatan_Manajer').value='Catatan manajer pengujian';document.getElementById('entityForm').requestSubmit()");
+ await wait(400);
+ assert.equal(call('bootstrap',{}).logHarian[0].Catatan_Manajer,'Catatan manajer pengujian');
+ assert.match(await ev("document.getElementById('content').textContent"),/Catatan manajer pengujian/);
+ await ev("delete data.logHarian;render();");
+ assert.match(await ev("document.getElementById('content').textContent"),/belum tersedia di server/);
  assert.deepEqual(errors,[]);
- console.log('Browser tests passed: login, 4 menus, 320/390/768/1280px, forms, camera compression, project purchase, manager read-only.');
+ console.log('Browser tests passed: login, 5 menus, daily logs, units, 320/390/768/1280px, forms, camera compression, project purchase, manager read-only.');
  ws.close();
  }finally{chrome.kill();server.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
