@@ -43,3 +43,9 @@ node tests/browser.test.js
 
 - 44 pilihan Satuan, dengan opsi mengetik satuan khusus.
 - Menu Log Harian untuk pencatatan aktivitas, kondisi kantor, briefing K3, kendala, dan rencana berikutnya.
+
+## Versi 1.2
+
+- Verifikasi Timeline Proyek pada Log Harian: beberapa proyek dalam satu log, status keseluruhan otomatis, saran proyek, serta penyebab dan tindak lanjut wajib untuk proyek berisiko molor atau terlambat.
+- Riwayat Log Harian menampilkan tabel di desktop dan kartu di perangkat yang lebih kecil. Ekspor CSV mencakup status dan ringkasan timeline.
+- Pengujian tambahan: BACKEND_SOURCE=/tmp/one.js node --test tests/backend.test.js dan node tests/timeline-browser.test.js.

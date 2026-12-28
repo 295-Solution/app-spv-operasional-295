@@ -123,7 +123,10 @@ var HEADERS_ = {
     "Ringkasan_Pekerjaan",
     "Kendala_Eskalasi",
     "Rencana_Besok",
-    "Catatan_Manajer"
+    "Catatan_Manajer",
+    "Status_Timeline_Proyek",
+    "Ringkasan_Timeline_Proyek",
+    "Detail_Timeline_JSON"
   ]
 };
 var SHEETS_ = HEADERS_;
@@ -293,6 +296,7 @@ var OPTIONS_ = {
     "Belum"
   ]
 };
+OPTIONS_.statusTimelineProyek=['Tidak Ada Proyek Aktif','Sesuai Timeline','Berisiko Molor','Terlambat'];
 var FORMULAS_ = {
   Alat_Kerja: { field: 'Total_Biaya_Servis', template: '=IF(A{r}="","",SUMIFS(Pengeluaran_Ops!$K$2:$K,Pengeluaran_Ops!$C$2:$C,"Kendaraan & Alat",Pengeluaran_Ops!$D$2:$D,A{r}))' },
   Kendaraan_Ops: { field: 'Total_Biaya_Unit', template: '=IF(OR(A{r}="",C{r}=""),"",SUMIFS(Pengeluaran_Ops!$K$2:$K,Pengeluaran_Ops!$C$2:$C,"Kendaraan & Alat",Pengeluaran_Ops!$D$2:$D,C{r}))' },
@@ -836,15 +840,18 @@ function bootstrap_(ss,p) {
   }
   if(!validPeriod_(period))invalid_('Periode harus berformat YYYY-MM.');
   var db=loadDb_(ss),today=today_(),summary=buildSummary_(db,period,today);
-  var logs=db.Log_Harian_Ops.slice().sort(function(a,b){return str_(b.Tanggal).localeCompare(str_(a.Tanggal))||str_(b.Jam_Kirim).localeCompare(str_(a.Jam_Kirim))||b._row-a._row;}).map(clean_);
+  var logs=db.Log_Harian_Ops.slice().sort(function(a,b){return str_(b.Tanggal).localeCompare(str_(a.Tanggal))||str_(b.Jam_Kirim).localeCompare(str_(a.Jam_Kirim))||b._row-a._row;}).map(logRecord_);
   var newest=function(a){return a.slice().sort(function(x,y){return str_(y.Tanggal).localeCompare(str_(x.Tanggal))||y._row-x._row;}).map(clean_);};
+  var options={};
+  Object.keys(OPTIONS_).forEach(function(k){options[k]=OPTIONS_[k];});
+  options.proyekSuggestions=projectSuggestions_(db);
   return {
     user:AUTH_USER_,period:period,today:today,summary:summary,
     mutasi:newest(db.Dana_Masuk_Setor),pengeluaran:newest(db.Pengeluaran_Ops),
     alat:db.Alat_Kerja.map(clean_),kendaraan:db.Kendaraan_Ops.map(clean_),
     vendor:db.Vendor_Instalasi.map(clean_),penugasan:newest(db.Penugasan_Vendor),
     logHarian:logs,logHarianPeriode:logs.filter(function(l){return str_(l.Tanggal).slice(0,7)===period;}),
-    master:db.master,options:OPTIONS_
+    master:db.master,options:options
   };
 }
 
@@ -1143,6 +1150,86 @@ function logTable_(ss) {
   }
   return readTable_(ss,n);
 }
+function parseTimeline_(v) {
+  if(v===null||v===undefined||v==='')return [];
+  try {
+    var a=Array.isArray(v)?v:JSON.parse(String(v));
+    if(!Array.isArray(a))return [];
+    return a.filter(function(x){return x&&typeof x==='object'&&!Array.isArray(x);});
+  }catch(e){return [];}
+}
+function logRecord_(r) {
+  var o=clean_(r);
+  o.Detail_Timeline_Proyek=parseTimeline_(r.Detail_Timeline_JSON);
+  return o;
+}
+function projectSuggestions_(db) {
+  var out=[],seen=Object.create(null);
+  function add(v){
+    var t=str_(v).trim().replace(new RegExp("\\s+","g"),' ');
+    if(!t)return;
+    var k=norm_(t);
+    if(!seen[k]){seen[k]=true;out.push(t);}
+  }
+  function pair(name,no){
+    name=str_(name).trim();no=str_(no).trim();
+    if(name&&no&&norm_(name)!==norm_(no))add(name+' ('+no+')');
+    add(name);add(no);
+  }
+  db.Pengeluaran_Ops.forEach(function(x){
+    pair(x.Nama_Project,x.No_Pekerjaan||(x.Pos_Utama==='Project'?x.Lokasi_Atau_Unit:''));
+  });
+  db.Penugasan_Vendor.forEach(function(x){pair(x.Nama_Project,x.No_Pekerjaan);});
+  db.Log_Harian_Ops.forEach(function(x){
+    pair(x.Nama_Project,x.No_Pekerjaan);
+    parseTimeline_(x.Detail_Timeline_JSON).forEach(function(p){add(p.namaProyek);});
+  });
+  return out.sort(function(a,b){return a.localeCompare(b,'id');});
+}
+function timelineFields_(p,old) {
+  var none=p.Tidak_Ada_Proyek_Aktif===true||p.Tidak_Ada_Proyek_Aktif==='true'||
+    p.Status_Timeline_Proyek==='Tidak Ada Proyek Aktif';
+  var supplied=has_(p,'Detail_Timeline_Proyek');
+  /* Edit parsial atau klien lama tidak boleh menghapus timeline yang sudah tersimpan. */
+  if(old&&!supplied&&!none)return {};
+  var raw=none?[]:(supplied?p.Detail_Timeline_Proyek:[]);
+  if(raw===null||raw===undefined)raw=[];
+  if(!Array.isArray(raw))invalid_('Detail timeline proyek harus berupa daftar.');
+  if(raw.length>50)invalid_('Maksimal 50 proyek dalam satu log harian.');
+  var priority={'Tidak Ada Proyek Aktif':0,'Sesuai Timeline':1,'Berisiko Molor':2,'Terlambat':3};
+  var overall='Tidak Ada Proyek Aktif';
+  var details=raw.map(function(x,i){
+    var label='Proyek '+(i+1);
+    if(!x||typeof x!=='object'||Array.isArray(x))invalid_(label+' tidak valid.');
+    if(x.namaProyek!==undefined&&x.namaProyek!==null&&typeof x.namaProyek!=='string'&&typeof x.namaProyek!=='number')invalid_(label+': nama proyek harus berupa teks.');
+    var name=text_(x.namaProyek,label+': Nama Proyek / No. SO',true,300).replace(new RegExp("\\s+","g"),' ');
+    var status=choice_(x.status,['Sesuai Timeline','Berisiko Molor','Terlambat'],label+': Status Timeline');
+    var target=date_(x.targetSelesai,label+': Target Selesai',false);
+    var progress=0,v=x.progresPct;
+    if(v!==undefined&&v!==null&&!(typeof v==='string'&&!v.trim())){
+      if((typeof v!=='number'&&typeof v!=='string')||!isFinite(Number(v)))invalid_(label+': Progres harus berupa angka 0–100.');
+      progress=Number(v);
+      if(progress<0||progress>100)invalid_(label+': Progres harus berupa angka 0–100.');
+    }
+    var needsNote=status==='Berisiko Molor'||status==='Terlambat';
+    var note=text_(x.catatan,label+': Penyebab & Tindak Lanjut',needsNote,1000);
+    if(priority[status]>priority[overall])overall=status;
+    return {namaProyek:name,targetSelesai:target,progresPct:progress,status:status,catatan:note};
+  });
+  if(!details.length)return {
+    Status_Timeline_Proyek:'Tidak Ada Proyek Aktif',
+    Ringkasan_Timeline_Proyek:'Tidak ada proyek aktif',
+    Detail_Timeline_JSON:'[]'
+  };
+  var summary=details.map(function(x){
+    var note=x.catatan.replace(new RegExp("\\s+","g"),' ');
+    return '• ['+x.status+'] '+x.namaProyek+' (Target: '+(x.targetSelesai||'-')+' | Progres: '+x.progresPct+'%)'+(note?' — '+note:'');
+  }).join('\n');
+  var json=JSON.stringify(details,null,2);
+  if(json.length>45000||summary.length>45000)invalid_('Detail timeline proyek terlalu panjang. Kurangi jumlah proyek atau panjang catatan.');
+  return {Status_Timeline_Proyek:overall,Ringkasan_Timeline_Proyek:summary,Detail_Timeline_JSON:json};
+}
+
 function saveLogHarian_(ctx,p) {
   var ss=ctx.ss,n='Log_Harian_Ops',user=AUTH_USER_;
   var editId=text_(p.ID_Log||p.id||'','ID Log',false,100);
@@ -1154,7 +1241,7 @@ function saveLogHarian_(ctx,p) {
     var mt=readTable_(ss,n),ml=find_(mt,n,editId);
     var note=text_(p.Catatan_Manajer,'Catatan Manajer',false,2000);
     var mr=writeRecord_(ss,n,mt,{Catatan_Manajer:note},ml);
-    return {id:ml.ID_Log,record:saved_(ss,n,mr),warnings:[]};
+    return {id:ml.ID_Log,record:logRecord_(saved_(ss,n,mr)),warnings:[]};
   }
   if(user.role!=='SPV_OPS')invalid_('Hanya SPV Operasional yang dapat mengisi log harian.');
   var t=logTable_(ss),old=editId?find_(t,n,editId):null;
@@ -1189,6 +1276,8 @@ function saveLogHarian_(ctx,p) {
     Kendala_Eskalasi:text_(m.Kendala_Eskalasi,'Kendala / eskalasi',false,2000),
     Rencana_Besok:text_(m.Rencana_Besok,'Rencana besok',true,2000)
   };
+  var timeline=timelineFields_(p,old);
+  Object.keys(timeline).forEach(function(k){f[k]=timeline[k];});
   if(!old){
     var prefix='LHO_'+tanggal.split('-').join('')+'_',max=0;
     t.records.forEach(function(r){
@@ -1210,7 +1299,7 @@ function saveLogHarian_(ctx,p) {
   if(new RegExp("^[0-9]+([.,][0-9]+)?$","").test(f.Tim_Hadir))f.Tim_Hadir="'"+f.Tim_Hadir;
   var row=writeRecord_(ss,n,t,f,old);
   if(cache)cache.put(cacheKey,idSaved,21600);
-  return {id:idSaved,record:saved_(ss,n,row),warnings:[]};
+  return {id:idSaved,record:logRecord_(saved_(ss,n,row)),warnings:[]};
 }
 
 function dispatchApi_(action,payload,token) {

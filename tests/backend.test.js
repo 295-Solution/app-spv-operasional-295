@@ -224,3 +224,5 @@ test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=
  assert.deepEqual(jan.logHarianPeriode.map(x=>x.ID_Log),[b.id,old.id]);
  assert.equal(m.sheets.Log_Harian_Ops.rows.length,4);
 });
+
+require('./timeline.test');

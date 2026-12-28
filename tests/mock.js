@@ -72,7 +72,7 @@ function createMock(){
   HtmlService:{XFrameOptionsMode:{ALLOWALL:'all'},createHtmlOutputFromFile:()=>{const h={setTitle(){return h;},addMetaTag(){return h;},setXFrameOptionsMode(){return h;}};return h;}}
  };
  vm.createContext(ctx);
- vm.runInContext(fs.readFileSync(path.join(__dirname,'../Code.gs'),'utf8'),ctx);
+ vm.runInContext(fs.readFileSync(process.env.BACKEND_SOURCE||path.join(__dirname,'../Code.gs'),'utf8'),ctx);
  const users=[['ops@example.test','SPV_OPS','111222'],['manager@example.test','MANAJER','333444']];
  props.ALLOWED_USERS_JSON=JSON.stringify(users.map(([email,role,pin])=>({email,role,name:role,salt:'salt-'+role,pinHash:ctx.pinHash_(pin,'salt-'+role)})));
  function call(action,payload={},token=''){

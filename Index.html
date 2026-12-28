@@ -214,6 +214,34 @@ dialog::backdrop{background:#07142699;backdrop-filter:blur(3px)}
 
 .nav-short{display:none}
 @media(max-width:350px){.nav button:has(.nav-short) .nav-full{display:none}.nav .nav-short{display:inline}}
+
+.timeline-field{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;min-width:0;width:100%;gap:12px}
+.timeline-field legend{font-size:14px;font-weight:700;color:var(--navy);padding:0 5px}
+.timeline-toggle{display:flex;align-items:center;gap:9px;min-height:40px;cursor:pointer;font-size:13px}
+.timeline-toggle input{width:18px;height:18px;min-height:18px;flex:none;margin:0;padding:0;accent-color:var(--blue)}
+.timeline-toggle span{min-width:0;overflow-wrap:anywhere}
+#timelineProjects{min-width:0}
+.timeline-rows{display:flex;flex-direction:column;gap:10px}
+.timeline-card{border:1px solid var(--line);border-radius:10px;background:#f8fafc;padding:11px;min-width:0}
+.timeline-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:13px}
+.timeline-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.timeline-grid input,.timeline-grid select,.timeline-grid textarea{min-width:0;max-width:100%}
+.timeline-grid input[type=date]{-webkit-appearance:none;appearance:none;display:block}
+.timeline-required{color:#b42318}
+.timeline-add{margin-top:11px;width:100%}
+.timeline-badge.gray{background:#edf0f3;color:#596273}
+.timeline-summary{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;margin-top:6px;font-size:12px;line-height:1.6}
+.log-desktop{display:none}
+.log-table{width:100%;table-layout:fixed}
+.log-table th{text-align:left;overflow-wrap:anywhere}
+.log-table td{text-align:left;overflow-wrap:anywhere;white-space:normal}
+.log-table .log-detail:first-child{margin-top:0}
+@media(min-width:1001px){
+ .log-desktop{display:block}
+ .log-mobile{display:none}
+}
+@media(max-width:560px){.timeline-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:350px){.timeline-field{padding:8px}.timeline-card{padding:8px}}
 </style>
 </head>
 <body>
@@ -454,6 +482,7 @@ function vendorList(){
 
 function F(name,label,type='text',extra={}){return {name,label,type,...extra};}
 function fieldHTML(f,values){
+ if(f.type==='timeline')return timelineFormHTML();
  if(f.type==='multi'){
   const selected=focusList(values[f.name]);
   return '<fieldset class="field full multi-field" data-multi="'+esc(f.name)+'"><legend>'+esc(f.label)+(f.required?' *':'')+'</legend><div class="multi-options">'+(f.options||[]).map(x=>'<label class="multi-chip"><input type="checkbox" data-multi-name="'+esc(f.name)+'" value="'+esc(x)+'" '+(selected.includes(x)?'checked':'')+'><span>'+esc(x)+'</span></label>').join('')+'</div>'+(f.hint?'<span class="hint">'+esc(f.hint)+'</span>':'')+'</fieldset>';
@@ -492,6 +521,7 @@ function collect(){
  for(const el of form.querySelectorAll('[name]')){
   if(el.type!=='file')modalState.values[el.name]=el.value;
  }
+ collectTimeline();
  for(const group of form.querySelectorAll('[data-multi]')){
   modalState.values[group.dataset.multi]=[...group.querySelectorAll('input:checked')].map(x=>x.value);
  }
@@ -665,6 +695,21 @@ async function submitForm(e){
    $('formError').textContent='Pilih minimal satu fokus aktivitas.';$('formError').hidden=false;return;
   }
  }
+ if(m.action==='saveLogHarian'&&data.user.role==='SPV_OPS'&&m.timeline){
+  try{
+   const timeline=timelinePayload();
+   const supported=data.options&&Array.isArray(data.options.statusTimelineProyek);
+   if(supported)Object.assign(payload,timeline);
+   else{
+    delete payload.Detail_Timeline_Proyek;
+    if(timeline.Detail_Timeline_Proyek.length)throw new Error('Backend aplikasi belum mendukung Verifikasi Timeline Proyek. Hubungi administrator untuk memperbarui backend.');
+   }
+  }catch(err){
+   $('formError').textContent=err.message;$('formError').hidden=false;
+   $('formError').scrollIntoView({block:'nearest'});
+   return;
+  }
+ }
  for(const k of ['Kode_Alat','ID_Unit','ID_Vendor','ID_Tugas','ID_Transaksi'])if(m.values[k])payload[k]=m.values[k];
  if(m.action==='updatePenugasanVendor')delete payload.Sudah_Dibayar;
  payload.requestId=m.requestId;
@@ -690,7 +735,7 @@ const DEFAULT_LOG_OPTIONS={
  statusKantor:["Aman","Perlu Tindak Lanjut"],
  briefingK3:["Sudah","Tidak Ada Lapangan","Belum"]
 };
-const LOG_HEADERS=["ID_Log","Tanggal","Periode","Jam_Kirim","PIC_SPV","Fokus_Aktivitas","Status_Kantor_Nologaten","Status_Kantor_Maguwo","Briefing_K3","Tim_Hadir","Ringkasan_Pekerjaan","Kendala_Eskalasi","Rencana_Besok","Catatan_Manajer"];
+const LOG_HEADERS=["ID_Log","Tanggal","Periode","Jam_Kirim","PIC_SPV","Fokus_Aktivitas","Status_Kantor_Nologaten","Status_Kantor_Maguwo","Briefing_K3","Tim_Hadir","Ringkasan_Pekerjaan","Kendala_Eskalasi","Rencana_Besok","Catatan_Manajer","Status_Timeline_Proyek","Ringkasan_Timeline_Proyek"];
 function logOptions(key){
  const base=DEFAULT_LOG_OPTIONS[key]||[];
  const server=data&&data.options&&Array.isArray(data.options[key])?data.options[key]:[];
@@ -716,6 +761,126 @@ function dailyActivity(){
  const logs=allLogs().filter(x=>isToday(x.Tanggal)&&(data.user.role!=='SPV_OPS'||ownLog(x)));
  return {expenses,pending,alat,kendaraan,vendor,tugas,logs,total:sum(expenses,'Nominal')};
 }
+const TIMELINE_STATUSES=['Sesuai Timeline','Berisiko Molor','Terlambat'];
+function timelineDetails(x){
+ let a=x&&x.Detail_Timeline_Proyek;
+ if(!Array.isArray(a)){
+  try{a=JSON.parse(x&&x.Detail_Timeline_JSON||'[]');}catch(e){a=[];}
+ }
+ return Array.isArray(a)?a.filter(p=>p&&typeof p==='object'&&!Array.isArray(p)):[];
+}
+function timelineStatus(x){
+ const details=timelineDetails(x);
+ let overall='Tidak Ada Proyek Aktif';
+ for(const s of TIMELINE_STATUSES)if(details.some(p=>p.status===s))overall=s;
+ if(!details.length&&TIMELINE_STATUSES.includes(x.Status_Timeline_Proyek))overall=x.Status_Timeline_Proyek;
+ return overall;
+}
+function timelineSummary(x){
+ const details=timelineDetails(x);
+ if(details.length)return details.map(p=>'• ['+p.status+'] '+p.namaProyek+' (Target: '+(p.targetSelesai||'-')+' | Progres: '+(p.progresPct??0)+'%)'+(p.catatan?' — '+String(p.catatan).replace(/\s+/g,' '):'')).join('\n');
+ return x.Ringkasan_Timeline_Proyek||'Tidak ada proyek aktif';
+}
+function timelineBadge(status){
+ const c=status==='Sesuai Timeline'?'green':status==='Berisiko Molor'?'amber':status==='Terlambat'?'red':'gray';
+ return '<span class="badge timeline-badge '+c+'">'+esc(status)+'</span>';
+}
+function timelineView(x){
+ return timelineBadge(timelineStatus(x))+'<div class="timeline-summary">'+esc(timelineSummary(x))+'</div>';
+}
+function emptyTimelineProject(){return {namaProyek:'',targetSelesai:'',progresPct:0,status:'Sesuai Timeline',catatan:''};}
+function timelineNeedsNote(s){return s==='Berisiko Molor'||s==='Terlambat';}
+function timelineRowsHTML(){
+ const t=modalState.timeline;
+ if(!t.projects.length)return '<div class="hint">Belum ada proyek. Klik + Tambah Proyek atau centang Tidak ada proyek aktif hari ini.</div>';
+ return t.projects.map((p,i)=>{
+  const id=k=>'tl-'+i+'-'+k;
+  const dis=t.none?' disabled':'';
+  const need=timelineNeedsNote(p.status);
+  return '<div class="timeline-card" data-timeline-row="'+i+'"><div class="timeline-card-head"><strong>Proyek '+(i+1)+'</strong><button type="button" class="btn tiny" data-action="timeline-remove" data-id="'+i+'" aria-label="Hapus proyek '+(i+1)+'"'+dis+'>Hapus</button></div>'+
+   '<div class="timeline-grid">'+
+   '<div class="field full"><label for="'+id('namaProyek')+'">Nama Proyek / No. SO *</label><input id="'+id('namaProyek')+'" data-tl="namaProyek" type="text" list="timeline-project-list" maxlength="300" aria-required="true" placeholder="Pilih saran atau ketik nama proyek / No. SO" value="'+esc(p.namaProyek)+'"'+dis+'></div>'+
+   '<div class="field full"><label for="'+id('status')+'">Status Timeline *</label><select id="'+id('status')+'" data-tl="status"'+dis+'>'+opts(TIMELINE_STATUSES,p.status||'Sesuai Timeline')+'</select></div>'+
+   '<div class="field"><label for="'+id('targetSelesai')+'">Target Selesai</label><input id="'+id('targetSelesai')+'" data-tl="targetSelesai" type="date" value="'+esc(p.targetSelesai)+'"'+dis+'></div>'+
+   '<div class="field"><label for="'+id('progresPct')+'">Progres (%)</label><input id="'+id('progresPct')+'" data-tl="progresPct" type="number" min="0" max="100" step="5" inputmode="numeric" placeholder="0" value="'+esc(p.progresPct??0)+'"'+dis+'></div>'+
+   '<div class="field full"><label for="'+id('catatan')+'">Penyebab &amp; Tindak Lanjut <span class="timeline-required" data-tl-required '+(!need?'hidden':'')+'>*wajib</span><span class="hint" data-tl-optional '+(need?'hidden':'')+'>(opsional)</span></label><textarea id="'+id('catatan')+'" data-tl="catatan" maxlength="1000" aria-required="'+need+'" placeholder="'+ (need?'Tuliskan penyebab dan tindak lanjut':'Opsional jika sesuai timeline')+'"'+dis+'>'+esc(p.catatan)+'</textarea></div>'+
+   '</div></div>';
+ }).join('');
+ }
+function timelineFormHTML(){
+ const t=modalState.timeline;
+ const server=data.options&&Array.isArray(data.options.proyekSuggestions)?data.options.proyekSuggestions:[];
+ return '<fieldset class="field full timeline-field" id="timelineBlock"><legend>Verifikasi Timeline Proyek</legend>'+
+ '<label class="timeline-toggle" for="timelineNone"><input type="checkbox" id="timelineNone" '+(t.none?'checked':'')+'><span>Tidak ada proyek aktif hari ini</span></label>'+
+ '<div id="timelineProjects" '+(t.none?'hidden':'')+'><div id="timelineRows" class="timeline-rows">'+timelineRowsHTML()+'</div>'+
+ '<datalist id="timeline-project-list">'+server.map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist>'+
+ '<button type="button" class="btn timeline-add" data-action="timeline-add" '+(t.none?'disabled':'')+'>+ Tambah Proyek</button></div>'+
+ '<div id="timelineNoneInfo" class="hint" '+(!t.none?'hidden':'')+'>Log ini akan disimpan dengan status Tidak Ada Proyek Aktif.</div></fieldset>';
+}
+function collectTimeline(){
+ if(!modalState||!modalState.timeline)return;
+ const block=$('timelineBlock');if(!block)return;
+ const t=modalState.timeline;
+ t.none=$('timelineNone').checked;
+ block.querySelectorAll('[data-timeline-row]').forEach(row=>{
+  const p=t.projects[Number(row.dataset.timelineRow)];if(!p)return;
+  row.querySelectorAll('[data-tl]').forEach(el=>{p[el.dataset.tl]=el.value;});
+  const progress=row.querySelector('[data-tl=progresPct]');
+  p._badProgress=!!(progress&&progress.validity&&progress.validity.badInput);
+ });
+}
+function timelineAction(a,id){
+ if(!modalState||!modalState.timeline||busy)return;
+ collectTimeline();
+ const t=modalState.timeline;
+ if(a==='timeline-add'){
+  if(t.projects.length>=50){notify('Maksimal 50 proyek dalam satu log harian.','error');return;}
+  t.projects.push(emptyTimelineProject());
+ }else t.projects.splice(Number(id),1);
+ $('timelineRows').innerHTML=timelineRowsHTML();
+ if(a==='timeline-add'){const el=$('tl-'+(t.projects.length-1)+'-namaProyek');if(el)el.focus();}
+}
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(!modalState||!modalState.timeline||!el.closest||!el.closest('#timelineBlock'))return;
+ if(el.id==='timelineNone'){
+  collectTimeline();
+  const none=modalState.timeline.none;
+  $('timelineProjects').hidden=none;
+  $('timelineNoneInfo').hidden=!none;
+  $('timelineProjects').querySelectorAll('input,select,textarea,button').forEach(x=>{x.disabled=none;});
+  if(!none&&!modalState.timeline.projects.length){
+   modalState.timeline.projects.push(emptyTimelineProject());
+   $('timelineRows').innerHTML=timelineRowsHTML();
+  }
+ }else if(el.dataset.tl==='status'){
+  const row=el.closest('[data-timeline-row]'),need=timelineNeedsNote(el.value);
+  row.querySelector('[data-tl-required]').hidden=!need;
+  row.querySelector('[data-tl-optional]').hidden=need;
+  const note=row.querySelector('[data-tl=catatan]');
+  note.setAttribute('aria-required',String(need));
+  note.placeholder=need?'Tuliskan penyebab dan tindak lanjut':'Opsional jika sesuai timeline';
+ }
+});
+function timelinePayload(){
+ const t=modalState.timeline;
+ if(!t)return {};
+ if(t.none)return {Detail_Timeline_Proyek:[],Tidak_Ada_Proyek_Aktif:true};
+ const projects=[];
+ for(let i=0;i<t.projects.length;i++){
+  const p=t.projects[i],label='Proyek '+(i+1);
+  const name=String(p.namaProyek??'').trim(),note=String(p.catatan??'').trim();
+  const fail=(message,key)=>{const el=$('tl-'+i+'-'+key);if(el)el.focus();throw new Error(label+': '+message);};
+  if(!name)fail('Nama Proyek / No. SO wajib diisi.','namaProyek');
+  if(!TIMELINE_STATUSES.includes(p.status))fail('Status Timeline tidak valid.','status');
+  const raw=String(p.progresPct??'').trim(),progress=raw===''?0:Number(raw);
+  if(p._badProgress||!Number.isFinite(progress)||progress<0||progress>100)fail('Progres harus berupa angka 0–100.','progresPct');
+  if(timelineNeedsNote(p.status)&&!note)fail('Penyebab & Tindak Lanjut wajib diisi untuk status '+p.status+'.','catatan');
+  projects.push({namaProyek:name,targetSelesai:p.targetSelesai||'',progresPct:progress,status:p.status,catatan:note});
+ }
+ return {Detail_Timeline_Proyek:projects,Tidak_Ada_Proyek_Aktif:projects.length===0};
+}
+
 function renderLog(){
  const a=dailyActivity(),ready=Array.isArray(data.logHarian);
  const mine=a.logs[0];
@@ -731,7 +896,21 @@ function renderLog(){
  if(!ready)h+='<div class="notice warn">Modul Log Harian belum tersedia di server. Hubungi administrator untuk memperbarui backend aplikasi.</div>';
  h+=card('Ringkasan Otomatis Hari Ini','Dihitung otomatis dari data aplikasi per '+fmtDate(data.today)+' (WIB).','<div class="log-stats">'+stats.map(x=>'<div class="stat"><span class="muted small">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><span class="muted small">'+x[2]+'</span></div>').join('')+'</div>',action);
  const rows=periodLogs();
- const body=rows.length?'<div class="list">'+rows.map(x=>{
+ const tableRows=rows.map(x=>{
+  let buttons='';
+  if(ownLog(x))buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
+  if(data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>';
+  return '<tr><td><div class="item-title">'+fmtDate(x.Tanggal)+'</div><div class="item-meta">'+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+'</div><div class="item-meta">'+esc(x.ID_Log)+'</div>'+(buttons?'<div style="margin-top:10px">'+buttons+'</div>':'')+'</td>'+
+   '<td><div class="log-tags" style="margin-top:0">'+logBadge('Nologaten: ',x.Status_Kantor_Nologaten)+logBadge('Maguwo: ',x.Status_Kantor_Maguwo)+logBadge('Briefing K3: ',x.Briefing_K3)+'</div>'+
+   '<div class="log-tags">'+focusList(x.Fokus_Aktivitas).map(f=>'<span class="badge">'+esc(f)+'</span>').join('')+'</div>'+
+   '<div class="log-detail"><strong>Tim Hadir</strong><div>'+esc(x.Tim_Hadir||'—')+'</div></div>'+
+   '<div class="log-detail"><strong>Ringkasan Pekerjaan</strong><div>'+esc(x.Ringkasan_Pekerjaan||'—')+'</div></div>'+
+   (x.Kendala_Eskalasi?'<div class="log-detail notice warn"><strong>Kendala / Eskalasi</strong><div>'+esc(x.Kendala_Eskalasi)+'</div></div>':'')+
+   '<div class="log-detail"><strong>Rencana Besok</strong><div>'+esc(x.Rencana_Besok||'—')+'</div></div>'+
+   (x.Catatan_Manajer?'<div class="log-detail notice"><strong>Catatan Manajer</strong><div>'+esc(x.Catatan_Manajer)+'</div></div>':'')+'</td>'+
+   '<td>'+timelineView(x)+'</td></tr>';
+ }).join('');
+ const cards=rows.map(x=>{
   let buttons='';
   if(ownLog(x))buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
   if(data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>';
@@ -740,11 +919,13 @@ function renderLog(){
    '<div class="log-tags">'+focusList(x.Fokus_Aktivitas).map(f=>'<span class="badge">'+esc(f)+'</span>').join('')+'</div>'+
    '<div class="log-detail"><strong>Tim Hadir</strong><div>'+esc(x.Tim_Hadir||'—')+'</div></div>'+
    '<div class="log-detail"><strong>Ringkasan Pekerjaan</strong><div>'+esc(x.Ringkasan_Pekerjaan||'—')+'</div></div>'+
+   '<div class="log-detail timeline-view"><strong style="display:block;margin-bottom:6px">Verifikasi Timeline Proyek</strong>'+timelineView(x)+'</div>'+
    (x.Kendala_Eskalasi?'<div class="log-detail notice warn"><strong>Kendala / Eskalasi</strong><div>'+esc(x.Kendala_Eskalasi)+'</div></div>':'')+
    '<div class="log-detail"><strong>Rencana Besok</strong><div>'+esc(x.Rencana_Besok||'—')+'</div></div>'+
    (x.Catatan_Manajer?'<div class="log-detail notice"><strong>Catatan Manajer</strong><div>'+esc(x.Catatan_Manajer)+'</div></div>':'')+
    '</article>';
- }).join(''):empty('Belum ada log harian pada periode '+period+'.');
+ }).join('');
+ const body=rows.length?'<div class="table-wrap log-desktop"><table class="log-table"><colgroup><col style="width:19%"><col style="width:43%"><col style="width:38%"></colgroup><thead><tr><th>Tanggal / PIC</th><th>Aktivitas Harian</th><th>Verifikasi Timeline Proyek</th></tr></thead><tbody>'+tableRows+'</tbody></table></div><div class="list log-mobile">'+cards+'</div>':empty('Belum ada log harian pada periode '+period+'.');
  h+=card('Riwayat Log Harian','Periode '+period+' · '+rows.length+' log',body,'<button type="button" class="btn no-print" data-action="csv">Ekspor CSV</button>');
  return h;
 }
@@ -765,8 +946,10 @@ function logForm(existing=null){
    F('Briefing_K3','Briefing K3','select',{required:true,full:true,options:logOptions('briefingK3')}),
    F('Ringkasan_Pekerjaan','Ringkasan Pekerjaan','textarea',{required:true,full:true,placeholder:'Pekerjaan yang diselesaikan hari ini'}),
    F('Kendala_Eskalasi','Kendala / Eskalasi','textarea',{full:true,placeholder:'Opsional. Tuliskan kendala atau hal yang perlu keputusan Manajer.'}),
-   F('Rencana_Besok','Rencana Besok','textarea',{required:true,full:true,placeholder:'Rencana pekerjaan berikutnya'})
-  ]
+   F('Rencana_Besok','Rencana Besok','textarea',{required:true,full:true,placeholder:'Rencana pekerjaan berikutnya'}),
+   F('Detail_Timeline_Proyek','Verifikasi Timeline Proyek','timeline',{full:true})
+  ],
+  timeline:{none:!!existing&&!timelineDetails(existing).length,projects:existing?timelineDetails(existing).map(p=>({...emptyTimelineProject(),...p})):[emptyTimelineProject()]}
  });
 }
 function logNoteForm(x){
@@ -789,7 +972,7 @@ function exportCSV(){
  section('Pengeluaran bulan terpilih',['ID_Transaksi','Tanggal','Pos_Utama','Lokasi_Atau_Unit','Nama_Project','Lokasi_Project','Sub_Pos','Qty','Satuan','Uraian','Nominal','Status_Nota','Link_Foto_Nota','Flag_Duplikat'],data.pengeluaran.filter(x=>String(x.Tanggal).slice(0,7)===period));
  section('Mutasi kas bulan terpilih',['ID_Mutasi','Tanggal','Jenis','Peruntukan','No_Pekerjaan','Nama_Project','Nominal','Keterangan'],data.mutasi.filter(x=>String(x.Tanggal).slice(0,7)===period));
  section('Rekap project',['No_Pekerjaan','Nama_Project','Lokasi_Project','operasional','pembelianUnit','pembayaranVendor','total','totalKumulatif','sisaBayarVendor'],data.summary.projects);
- section('Log Harian',LOG_HEADERS,periodLogs());
+ section('Log Harian',LOG_HEADERS,periodLogs().map(x=>({...x,Status_Timeline_Proyek:timelineStatus(x),Ringkasan_Timeline_Proyek:timelineSummary(x)})));
  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='LPJ-Operasional-295-'+period+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -804,6 +987,7 @@ document.addEventListener('click',async e=>{
  else if(a==='refresh'){b.disabled=true;try{await load();}catch(err){notify(err.message,'error');}finally{b.disabled=false;}}
  else if(a==='print')window.print();
  else if(a==='csv')exportCSV();
+ else if(a==='timeline-add'||a==='timeline-remove')timelineAction(a,id);
  else if(a==='new-log')logForm();
  else if(a==='edit-log'){const x=allLogs().find(x=>x.ID_Log===id);if(x)logForm(x);}
  else if(a==='note-log')logNoteForm(allLogs().find(x=>x.ID_Log===id));

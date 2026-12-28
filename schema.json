@@ -111,7 +111,10 @@
       "Ringkasan_Pekerjaan",
       "Kendala_Eskalasi",
       "Rencana_Besok",
-      "Catatan_Manajer"
+      "Catatan_Manajer",
+      "Status_Timeline_Proyek",
+      "Ringkasan_Timeline_Proyek",
+      "Detail_Timeline_JSON"
     ]
   },
   "options": {
@@ -278,6 +281,12 @@
       "Sudah",
       "Tidak Ada Lapangan",
       "Belum"
+    ],
+    "statusTimelineProyek": [
+      "Tidak Ada Proyek Aktif",
+      "Sesuai Timeline",
+      "Berisiko Molor",
+      "Terlambat"
     ]
   }
 }
