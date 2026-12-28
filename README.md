@@ -4,13 +4,17 @@ Spreadsheet: https://docs.google.com/spreadsheets/d/1gmXg3M4ixnooo44hXmfRx4kptWu
 
 Pemilik: akun pengelola 295 Development.
 
-## Deployment (setelah mendapat persetujuan)
+Situs standalone: https://295-solution.github.io/app-spv-operasional-295/
+
+Web App API: https://script.google.com/macros/s/AKfycbwidJYrnFZY_b9JTxh6gvvW_6xXuMnbLjniHxISRUR6nbywCHOxpGfZSSbkO4yJzWyMHg/exec
+
+## Deployment
 
 1. Buka Spreadsheet sebagai pemilik, lalu pilih **Ekstensi → Apps Script**.
 2. Salin `Code.gs` ke file skrip dan `Index.html` ke file HTML bernama `Index`. Gunakan manifes `appsscript.json`.
 3. Tambahkan sementara file skrip privat untuk inisialisasi akun, jalankan `setupAkunAwal`, berikan izin, lalu hapus file skrip privat tersebut dari proyek Apps Script. Jangan unggah kredensial ke GitHub.
 4. Deploy sebagai **Web app**, jalankan sebagai **Saya (pemilik)**, dengan akses **Siapa saja**. Data API tetap dilindungi login Email + PIN.
-5. Ganti `__APPS_SCRIPT_EXEC_URL__` pada `const API_URL` di `docs/index.html` dengan URL Web App yang berakhiran `/exec`.
+5. `const API_URL` di `docs/index.html` sudah diarahkan ke URL Web App live: `https://script.google.com/macros/s/AKfycbwidJYrnFZY_b9JTxh6gvvW_6xXuMnbLjniHxISRUR6nbywCHOxpGfZSSbkO4yJzWyMHg/exec`.
 6. Publikasikan folder `docs` melalui GitHub Pages.
 
 ## Mengaktifkan Admin Finance

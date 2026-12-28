@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
  const file=path.join(base,'docs',u.pathname==='/'?'index.html':u.pathname);
  if(!file.startsWith(path.join(base,'docs'))||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
  let body=fs.readFileSync(file);const ext=path.extname(file);
- if(ext==='.html')body=Buffer.from(body.toString().replace("const API_URL = '__APPS_SCRIPT_EXEC_URL__';","const API_URL = '/api';"));
+ if(ext==='.html')body=Buffer.from(body.toString().replace("const API_URL = 'https://script.google.com/macros/s/AKfycbwidJYrnFZY_b9JTxh6gvvW_6xXuMnbLjniHxISRUR6nbywCHOxpGfZSSbkO4yJzWyMHg/exec';","const API_URL = '/api';"));
  res.writeHead(200,{'Content-Type':({'.html':'text/html','.jpg':'image/jpeg','.png':'image/png'})[ext]||'application/octet-stream'});res.end(body);
 });
 (async()=>{

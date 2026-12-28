@@ -325,7 +325,7 @@ function login_(payload) {
     var a=JSON.parse(p.getProperty(key)||'{"count":0,"start":0,"until":0}');
     if(a.until>now) return {ok:false,error:'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.'};
     if(!a.start||now-a.start>15*60*1000||a.until) a={count:0,start:now,until:0};
-    if(!/^\d{6}$/.test(pin)||!equal_(pinHash_(pin,u.salt),u.pinHash)) {
+    if(!new RegExp("^\\d{6}$","").test(pin)||!equal_(pinHash_(pin,u.salt),u.pinHash)) {
       a.count++;
       if(a.count>=5)a.until=now+15*60*1000;
       p.setProperty(key,JSON.stringify(a));
@@ -333,7 +333,7 @@ function login_(payload) {
     }
     p.deleteProperty(key);
     var secret=p.getProperty('SESSION_SECRET'),exp=now+30*24*60*60*1000,user=publicUser_(u);
-    var part=Utilities.base64EncodeWebSafe(JSON.stringify({email:u.email,role:u.role,exp:exp,cv:cv_(u,secret)}),Utilities.Charset.UTF_8).replace(/=+$/,'');
+    var part=Utilities.base64EncodeWebSafe(JSON.stringify({email:u.email,role:u.role,exp:exp,cv:cv_(u,secret)}),Utilities.Charset.UTF_8).replace(new RegExp("=+$",""),'');
     return {ok:true,data:{token:part+'.'+hmac_(part,secret),user:user,exp:exp}};
   });
 }
@@ -346,7 +346,7 @@ function requireOwnerEditor_() {
 function setAccount_(role,name,email,pin,allowDisable) {
   requireOwnerEditor_();
   var normalized=normalizeEmail_(email);
-  if(normalized&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized))invalid_('Email tidak valid.');
+  if(normalized&&!new RegExp("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$","").test(normalized))invalid_('Email tidak valid.');
   if(!normalized&&!allowDisable)invalid_('Email wajib diisi.');
   initAuth_();
   return locked_(function(){
@@ -355,8 +355,8 @@ function setAccount_(role,name,email,pin,allowDisable) {
     var old=list.filter(function(u){return u.role===role;})[0]||{};
     var u={email:normalized,role:role,name:name,salt:old.salt||'',pinHash:old.pinHash||'',disabled:!normalized};
     if(pin!==undefined&&pin!==null&&pin!=='') {
-      if(!/^\d{6}$/.test(String(pin)))invalid_('PIN harus terdiri dari 6 digit.');
-      u.salt=Utilities.getUuid().replace(/-/g,'');
+      if(!new RegExp("^\\d{6}$","").test(String(pin)))invalid_('PIN harus terdiri dari 6 digit.');
+      u.salt=Utilities.getUuid().replace(new RegExp("-","g"),'');
       u.pinHash=pinHash_(String(pin),u.salt);
     }
     if(normalized&&!u.pinHash)invalid_('PIN wajib diisi saat mengaktifkan akun.');
@@ -395,7 +395,7 @@ function now_(){return Utilities.formatDate(new Date(),APP_TZ_,"yyyy-MM-dd HH:mm
 function str_(v){return v===null||v===undefined?'':String(v);}
 function dateStr_(v){return isDate_(v)?Utilities.formatDate(v,APP_TZ_,'yyyy-MM-dd'):str_(v).trim();}
 function num_(v){var n=Number(v);return isFinite(n)?n:0;}
-function norm_(v){return str_(v).trim().replace(/\s+/g,' ').toUpperCase();}
+function norm_(v){return str_(v).trim().replace(new RegExp("\\s+","g"),' ').toUpperCase();}
 function sum_(a,k){return a.reduce(function(s,x){return s+num_(typeof k==='function'?k(x):x[k]);},0);}
 function text_(v,label,required,max) {
   if(v===null||v===undefined)v='';
@@ -423,16 +423,16 @@ function date_(v,label,required,fallback,noFuture) {
   var s=text_(v,label,false);
   if(!s&&fallback)s=today_();
   if(!s&&!required)return '';
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(s))invalid_(label+' wajib diisi dengan format YYYY-MM-DD.');
+  if(!new RegExp("^\\d{4}-\\d{2}-\\d{2}$","").test(s))invalid_(label+' wajib diisi dengan format YYYY-MM-DD.');
   var d=new Date(s+'T00:00:00Z');
   if(isNaN(d.getTime())||d.toISOString().slice(0,10)!==s)invalid_(label+' bukan tanggal yang valid.');
   if(noFuture&&s>today_())invalid_(label+' tidak boleh melebihi hari ini.');
   return s;
 }
-function diffDays_(a,b){return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);}
-function validPeriod_(p){return /^\d{4}-(0[1-9]|1[0-2])$/.test(p);}
+function diffDays_(a,b){return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z')) * Math.pow(86400000,-1));}
+function validPeriod_(p){return new RegExp("^\\d{4}-(0[1-9]|1[0-2])$","").test(p);}
 function has_(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
-function uid_(prefix){return prefix+'_'+Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();}
+function uid_(prefix){return prefix+'_'+Utilities.getUuid().replace(new RegExp("-","g"),'').slice(0,12).toUpperCase();}
 
 function readTable_(ss,n) {
   var sh=sheet_(ss,n),h=HEADERS_[n],last=Math.max(1,sh.getLastRow());
@@ -478,7 +478,7 @@ function writeRecord_(ss,n,table,fields,existing) {
     if(v===null||v===undefined)v='';
     if(DATE_FIELDS_.indexOf(k)>=0&&v!=='')v=new Date(v+'T12:00:00+07:00');
     else if(typeof v==='string'){
-      if(/^[\s]*[=+\-@]/.test(v))v="'"+v;
+      if(new RegExp("^[\\s]*[=+\\-@]","").test(v))v="'"+v;
     }
     entries.push({i:i,v:v,k:k});
   });
@@ -493,7 +493,7 @@ function writeRecord_(ss,n,table,fields,existing) {
   }
   if(f){
     var cell=sh.getRange(row,h.indexOf(f.field)+1);
-    if(!cell.getFormula())cell.setFormula(f.template.replace(/\{r\}/g,String(row)));
+    if(!cell.getFormula())cell.setFormula(f.template.replace(new RegExp("\\{r\\}","g"),String(row)));
   }
   return row;
 }
@@ -523,14 +523,14 @@ function decodeFile_(input) {
   var data=typeof input==='string'?input:(input.data||input.base64||'');
   if(typeof data!=='string'||!data)invalid_('File bukti tidak valid.');
   var mime='',b64=data;
-  var m=/^data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(data);
+  var m=new RegExp("^data:([^;,]+);base64,([A-Za-z0-9+\\x2f=\\r\\n]+)$","").exec(data);
   if(m){mime=m[1].toLowerCase();b64=m[2];}
   else if(typeof input==='object'){mime=String(input.mimeType||input.type||'').toLowerCase();}
-  b64=b64.replace(/[\r\n]/g,'');
+  b64=b64.replace(new RegExp("[\\r\\n]","g"),'');
   var allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
   if(!has_(allowed,mime))invalid_('Bukti harus berupa foto JPG, PNG, WEBP, atau PDF.');
   if(b64.length>Math.ceil(MAX_UPLOAD_/3)*4)invalid_('Ukuran file bukti maksimal 4 MB.');
-  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)||b64.length%4!==0)invalid_('Encoding file bukti tidak valid.');
+  if(!new RegExp("^[A-Za-z0-9+\\x2f]+={0,2}$","").test(b64)||b64.length%4!==0)invalid_('Encoding file bukti tidak valid.');
   var bytes=Utilities.base64Decode(b64);
   if(!bytes.length||bytes.length>MAX_UPLOAD_)invalid_('Ukuran file bukti maksimal 4 MB.');
   var b=function(i){return (bytes[i]||0)&255;};
@@ -545,7 +545,7 @@ function decodeFile_(input) {
 function upload_(ctx,input,id) {
   if(!input)return '';
   var d=decodeFile_(input);
-  var blob=Utilities.newBlob(d.bytes,d.mime,id.replace(/[^A-Za-z0-9_-]/g,'_')+'_'+today_()+'.'+d.ext);
+  var blob=Utilities.newBlob(d.bytes,d.mime,id.replace(new RegExp("[^A-Za-z0-9_-]","g"),'_')+'_'+today_()+'.'+d.ext);
   var file=evidenceFolder_().createFile(blob);
   ctx.files.push(file);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);
@@ -575,7 +575,7 @@ function cash_(mutasi,expenses) {
   return {totalMasuk:masuk,totalKeluar:keluar,totalSetorBalik:setor,saldoDiTangan:masuk-keluar-setor};
 }
 function linkedTask_(id) {
-  var m=/^VBY_(TGS_[A-Z0-9]+)_[A-Z0-9]+$/.exec(str_(id));
+  var m=new RegExp("^VBY_(TGS_[A-Z0-9]+)_[A-Z0-9]+$","").exec(str_(id));
   return m?m[1]:'';
 }
 function isDuplicate_(a,b) {
@@ -592,27 +592,27 @@ function subOptions_(pos) {
   if(pos==='Project')return OPTIONS_.subProject;
   invalid_('Pos utama tidak valid.');
 }
-function projectKey_(v){return text_(v,'No. Pekerjaan',true,100).toUpperCase().replace(/\s+/g,' ');}
+function projectKey_(v){return text_(v,'No. Pekerjaan',true,100).toUpperCase().replace(new RegExp("\\s+","g"),' ');}
 function code_(v,label,required) {
-  var s=text_(v,label,required,100).toUpperCase().replace(/\s+/g,' ');
-  if(s&&!/^[A-Z0-9][A-Z0-9 ._\/-]*$/.test(s))invalid_(label+' hanya boleh berisi huruf, angka, spasi, titik, garis miring, atau tanda hubung.');
+  var s=text_(v,label,required,100).toUpperCase().replace(new RegExp("\\s+","g"),' ');
+  if(s&&!new RegExp("^[A-Z0-9][A-Z0-9 ._\\x2f-]*$","").test(s))invalid_(label+' hanya boleh berisi huruf, angka, spasi, titik, garis miring, atau tanda hubung.');
   return s;
 }
 function phone_(v) {
   var s=text_(v,'No. WA CP',true,40);
-  if(!/^[+\d\s().-]+$/.test(s))invalid_('No. WA CP tidak valid.');
-  s=s.replace(/\D/g,'');
+  if(!new RegExp("^[+\\d\\s().-]+$","").test(s))invalid_('No. WA CP tidak valid.');
+  s=s.replace(new RegExp("\\D","g"),'');
   if(s.indexOf('00')===0)s=s.slice(2);
   if(s.indexOf('0')===0)s='62'+s.slice(1);
   else if(s.indexOf('8')===0)s='62'+s;
-  if(!/^\d{9,15}$/.test(s))invalid_('No. WA CP harus terdiri dari 9–15 digit.');
+  if(!new RegExp("^\\d{9,15}$","").test(s))invalid_('No. WA CP harus terdiri dari 9–15 digit.');
   return s;
 }
 
 function dueAlarms_(db,today) {
   var out=[];
   function add(type,id,title,date,detail) {
-    if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+    if(!date||!new RegExp("^\\d{4}-\\d{2}-\\d{2}$","").test(date))return;
     var days=diffDays_(today,date);
     if(days<=14)out.push({tipe:type,id:id,judul:title,tanggal:date,sisaHari:days,keterangan:detail||''});
   }
@@ -641,14 +641,14 @@ function dueAlarms_(db,today) {
   var latest={};
   db.Pengeluaran_Ops.forEach(function(x){
     if(x.Pos_Utama!=='Kantor & Mess')return;
-    var match=/(?:^|[^\d])(\d{4}-\d{2}-\d{2})(?:$|[^\d])/.exec(str_(x.ID_Meter_Atau_Jatuh_Tempo));
+    var match=new RegExp("(?:^|[^\\d])(\\d{4}-\\d{2}-\\d{2})(?:$|[^\\d])","").exec(str_(x.ID_Meter_Atau_Jatuh_Tempo));
     if(!match)return;
     var key=x.Lokasi_Atau_Unit+'|'+x.Sub_Pos;
     if(!latest[key]||latest[key].Tanggal<=x.Tanggal)latest[key]=x;
   });
   Object.keys(latest).forEach(function(key){
     var x=latest[key];
-    var due=/(?:^|[^\d])(\d{4}-\d{2}-\d{2})(?:$|[^\d])/.exec(str_(x.ID_Meter_Atau_Jatuh_Tempo))[1];
+    var due=new RegExp("(?:^|[^\\d])(\\d{4}-\\d{2}-\\d{2})(?:$|[^\\d])","").exec(str_(x.ID_Meter_Atau_Jatuh_Tempo))[1];
     var paid=db.Pengeluaran_Ops.some(function(z){
       return z.ID_Transaksi!==x.ID_Transaksi&&z.Pos_Utama==='Kantor & Mess'&&z.Lokasi_Atau_Unit===x.Lokasi_Atau_Unit&&z.Sub_Pos===x.Sub_Pos&&z.Tanggal>=x.Tanggal&&z.Tanggal.slice(0,7)===due.slice(0,7)&&z._row>x._row;
     });
@@ -680,10 +680,10 @@ function buildSummary_(db,period,today) {
       var match=function(x){return x.Pos_Utama==='Kantor & Mess'&&x.Lokasi_Atau_Unit===loc&&x.Sub_Pos===sub;};
       var real=sum_(monthly.filter(match),'Nominal');
       var hist=history.filter(match);
-      var avg=count?Math.round(sum_(hist,'Nominal')/count):0;
+      var avg=count?Math.round(sum_(hist,'Nominal') * Math.pow(count,-1)):0;
       var cfg=db.master[loc][sub];
       return {subPos:sub,realisasi:real,plafon:cfg.plafon,selisih:cfg.plafon===null?null:cfg.plafon-real,
-        rataRata:avg,rataRataQty:count?Math.round(sum_(hist,'Qty')/count*100)/100:0,
+        rataRata:avg,rataRataQty:count?Math.round(sum_(hist,'Qty') * Math.pow(count,-1)*100)/100:0,
         proyeksi:count?avg:(cfg.plafon||0),jatuhTempo:cfg.jatuhTempo,idMeter:cfg.idMeter};
     });
     var configured=rows.some(function(r){return r.plafon!==null;});
@@ -899,7 +899,7 @@ function uploadNotaSusulan_(ctx,p) {
   return {id:old.ID_Transaksi,record:saved_(ss,n,row),warnings:[]};
 }
 function appendLinks_(old,link) {
-  var a=str_(old).split(/\s+/).filter(Boolean);
+  var a=str_(old).split(new RegExp("\\s+","")).filter(Boolean);
   if(link&&a.indexOf(link)<0)a.push(link);
   return a.join('\n');
 }
@@ -956,7 +956,7 @@ function saveKendaraan_(ctx,p,update) {
     KM_Terakhir:m.KM_Terakhir===''||m.KM_Terakhir===undefined||m.KM_Terakhir===null?0:number_(m.KM_Terakhir,'KM Terakhir',true,true),
     Catatan:text_(m.Catatan,'Catatan',false)
   };
-  ['Jatuh_Tempo_Pajak_Tahunan','Jatuh_Tempo_STNK_5Th','Jatuh_Tempo_KIR','Jadwal_Servis_Berikutnya'].forEach(function(k){f[k]=date_(m[k],k.replace(/_/g,' '),false);});
+  ['Jatuh_Tempo_Pajak_Tahunan','Jatuh_Tempo_STNK_5Th','Jatuh_Tempo_KIR','Jadwal_Servis_Berikutnya'].forEach(function(k){f[k]=date_(m[k],k.replace(new RegExp("_","g"),' '),false);});
   return persistEntity_(ctx,n,e,f);
 }
 function saveVendor_(ctx,p,update) {
