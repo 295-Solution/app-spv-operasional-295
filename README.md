@@ -49,3 +49,9 @@ node tests/browser.test.js
 - Verifikasi Timeline Proyek pada Log Harian: beberapa proyek dalam satu log, status keseluruhan otomatis, saran proyek, serta penyebab dan tindak lanjut wajib untuk proyek berisiko molor atau terlambat.
 - Riwayat Log Harian menampilkan tabel di desktop dan kartu di perangkat yang lebih kecil. Ekspor CSV mencakup status dan ringkasan timeline.
 - Pengujian tambahan: BACKEND_SOURCE=/tmp/one.js node --test tests/backend.test.js dan node tests/timeline-browser.test.js.
+
+## Versi 1.3
+
+- Sesi login bertahan saat halaman dimuat ulang. Form login tidak ditampilkan selama pemuatan jika sesi masih tersimpan.
+- Manajer dapat mengedit seluruh jenis data dan menghapus data. Penghapusan hanya untuk Manajer dan baris yang dihapus diarsipkan di tab Arsip_Hapus.
+- SPV Operasional dan Finance dapat mengedit mutasi kas dan pengeluaran pada baris yang sama.

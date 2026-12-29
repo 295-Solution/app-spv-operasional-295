@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<script>
+(function(){
+  var key='spv295.operasional.session.v1';
+  var token='';
+  try{token=localStorage.getItem(key)||'';}catch(e){}
+  if(!token){
+    try{
+      var m=document.cookie.match(/(?:^|; )spv295_ops_session=([^;]*)/);
+      if(m)token=decodeURIComponent(m[1]);
+    }catch(e){}
+  }
+  if(token)document.documentElement.classList.add('session-restore');
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f2442">
@@ -242,9 +256,19 @@ dialog::backdrop{background:#07142699;backdrop-filter:blur(3px)}
 }
 @media(max-width:560px){.timeline-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:350px){.timeline-field{padding:8px}.timeline-card{padding:8px}}
+
+html.session-restore #loginScreen{display:none!important}
+#bootScreen{display:none;min-height:100vh;align-items:center;justify-content:center;background:var(--bg);padding:24px}
+html.session-restore #bootScreen{display:flex}
+#bootScreen .boot-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 12px 40px #0f244214}
+#bootScreen h2{margin:0 0 8px;font-size:20px}
+#bootActions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.btn.danger{background:#fdecea;color:#b42318;border-color:#f3c7c2}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 </style>
 </head>
 <body>
+<div id="bootScreen" role="status" aria-live="polite"><div class="boot-card"><h2 id="bootTitle">Memuat data…</h2><p class="muted" id="bootText">Menyiapkan sesi Anda.</p><div id="bootActions" hidden><button type="button" class="btn primary" id="bootRetry" data-action="retry-session">Coba lagi</button><button type="button" class="btn" data-action="logout">Keluar</button></div></div></div>
 <section id="loginScreen" class="login">
  <div class="login-visual">
   <img class="backdrop" src="assets/zuhri-login-bg.jpg" alt="" aria-hidden="true">
@@ -286,7 +310,97 @@ dialog::backdrop{background:#07142699;backdrop-filter:blur(3px)}
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbwidJYrnFZY_b9JTxh6gvvW_6xXuMnbLjniHxISRUR6nbywCHOxpGfZSSbkO4yJzWyMHg/exec';
 const STORE='spv295.operasional.session.v1';
+const VIEW_KEY='spv295.operasional.view.v1';
+const CACHE_KEY='spv295.operasional.cache.v1';
+const COOKIE_KEY='spv295_ops_session';
+const APP_BUILD='v1.3-sesi-edit-hapus';
 let token='',data=null,page='dashboard',period=currentMonth(),busy=false,modalState=null,loadSeq=0;
+function cookiePath(){
+ const p=location.pathname||'/';
+ if(p.endsWith('/'))return p;
+ const i=p.lastIndexOf('/');
+ return p.slice(0,i+1)||'/';
+}
+function readCookie(){
+ try{
+  const m=document.cookie.match(/(?:^|; )spv295_ops_session=([^;]*)/);
+  return m?decodeURIComponent(m[1]):'';
+ }catch(e){return '';}
+}
+function writeCookie(t){
+ try{
+  const path=cookiePath();
+  if(!t){document.cookie=COOKIE_KEY+'=; Path='+path+'; Max-Age=0; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');return;}
+  const exp=tokenExp(t);
+  let extra='';
+  if(exp)extra='; Expires='+new Date(exp).toUTCString();
+  document.cookie=COOKIE_KEY+'='+encodeURIComponent(t)+'; Path='+path+'; SameSite=Lax'+extra+(location.protocol==='https:'?'; Secure':'');
+ }catch(e){}
+}
+function tokenExp(t){
+ try{
+  const part=String(t||'').split('.')[0];
+  if(!part)return 0;
+  let b=part.replace(/-/g,'+').replace(/_/g,'/');
+  while(b.length%4)b+='=';
+  const json=JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(b),c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join('')));
+  return typeof json.exp==='number'?json.exp:0;
+ }catch(e){return 0;}
+}
+function tokenExpired(t){
+ const exp=tokenExp(t);
+ return !!exp && exp<=Date.now();
+}
+function readStoredToken(){
+ let t='';
+ try{t=localStorage.getItem(STORE)||'';}catch(e){}
+ if(!t)t=readCookie();
+ return t||'';
+}
+function store(t){
+ token=t||'';
+ try{if(token)localStorage.setItem(STORE,token);else localStorage.removeItem(STORE);}catch(e){}
+ writeCookie(token);
+}
+function saveView(){
+ try{localStorage.setItem(VIEW_KEY,JSON.stringify({page,period}));}catch(e){}
+}
+function restoreView(){
+ try{
+  const v=JSON.parse(localStorage.getItem(VIEW_KEY)||'null');
+  if(!v||typeof v!=='object')return;
+  if(['dashboard','log','kas','alat','vendor'].includes(v.page))page=v.page;
+  if(typeof v.period==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v.period))period=v.period;
+ }catch(e){}
+}
+function clearSessionStorage(){
+ store('');
+ try{localStorage.removeItem(VIEW_KEY);localStorage.removeItem(CACHE_KEY);}catch(e){}
+ try{sessionStorage.removeItem(VIEW_KEY);}catch(e){}
+}
+function saveCache(){
+ if(!data)return;
+ try{
+  const copy={user:data.user,period:data.period,today:data.today,summary:data.summary,options:data.options};
+  localStorage.setItem(CACHE_KEY,JSON.stringify(copy));
+ }catch(e){}
+}
+function showBoot(message,retry){
+ document.documentElement.classList.add('session-restore');
+ const boot=$('bootScreen');
+ if(boot)boot.hidden=false;
+ $('loginScreen').hidden=true;
+ if(!data)$('app').hidden=true;
+ if($('bootTitle'))$('bootTitle').textContent=retry?'Data belum dapat dimuat':'Memuat data…';
+ if($('bootText'))$('bootText').textContent=message||'Menyiapkan sesi Anda.';
+ if($('bootActions'))$('bootActions').hidden=!retry;
+}
+function hideBoot(){
+ document.documentElement.classList.remove('session-restore');
+ const boot=$('bootScreen');
+ if(boot)boot.hidden=true;
+}
+
 const filters={cashTab:'pengeluaran',pos:'',nota:'',scope:'bulan',q:'',assetTab:'alat',kondisi:'',vendorTab:'database',kota:'',bidang:'',rating:'',vq:'',projectScope:'semua'};
 const $=id=>document.getElementById(id);
 function currentMonth(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).slice(0,7);}
@@ -296,6 +410,10 @@ function money(v){return '<span class="'+(Number(v)<0?'negative':'')+'">'+rp(v)+
 function fmtDate(v){if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:esc(v);}
 function sum(a,k){return a.reduce((s,x)=>s+(Number(typeof k==='function'?k(x):x[k])||0),0);}
 function writable(){return data&&data.user.role!=='MANAJER';}
+function canEdit(){return !!data&&['SPV_OPS','FINANCE','MANAJER'].includes(data.user.role);}
+function canDelete(){return !!data&&data.user.role==='MANAJER';}
+function editBtn(label,action,id=''){return canEdit()?'<button type="button" class="btn tiny" data-action="'+action+'" data-id="'+esc(id)+'">'+label+'</button>':'';}
+function deleteBtn(tab,id,label){return canDelete()?'<button type="button" class="btn tiny danger" data-action="delete-record" data-tab="'+esc(tab)+'" data-id="'+esc(id)+'" data-label="'+esc(label)+'">Hapus</button>':'';}
 function writeBtn(label,action,id='',cls='primary'){return writable()?'<button type="button" class="btn '+cls+'" data-action="'+action+'" data-id="'+esc(id)+'">'+label+'</button>':'';}
 function badge(v){let c='';if(['Baik','Ada','Lunas','Selesai','Sudah Kembali','Rekomendasi','Dana Masuk','Reimburse'].includes(v))c='green';else if(['Rusak','Hilang','CEK DUPLIKAT','Hindari','Komplain'].includes(v))c='red';else if(['Menyusul','Perlu Servis','Belum','DP','Termin','Servis'].includes(v))c='amber';else if(v)c='blue';return '<span class="badge '+c+'">'+esc(v||'—')+'</span>';}
 function empty(t='Belum ada data.'){return '<div class="empty">'+esc(t)+'</div>';}
@@ -319,8 +437,7 @@ function notify(message,type=''){
  if(host===$('modalBody'))el.style.marginTop='12px';
  clearToastLater(el,type==='warn'?9000:4500);
 }
-try{token=localStorage.getItem(STORE)||'';}catch(e){}
-function store(t){token=t||'';try{if(token)localStorage.setItem(STORE,token);else localStorage.removeItem(STORE);}catch(e){}}
+token=readStoredToken();restoreView();
 async function api(action,payload={}){
  let res;
  if(window.google&&google.script&&google.script.run){
@@ -339,8 +456,9 @@ async function api(action,payload={}){
  return res.data;
 }
 function showLogin(message=''){
- store('');data=null;loadSeq++;
+ clearSessionStorage();data=null;loadSeq++;
  if($('modal').open)$('modal').close();
+ hideBoot();
  $('app').hidden=true;$('loginScreen').hidden=false;
  $('loginError').textContent=message;$('loginError').hidden=!message;$('loginPin').value='';
 }
@@ -349,8 +467,33 @@ async function load(){
  const result=await api('bootstrap',{period});
  if(seq!==loadSeq)return;
  data=result;period=result.period;
- $('loginScreen').hidden=true;$('app').hidden=false;render();
+ hideBoot();
+ $('loginScreen').hidden=true;$('app').hidden=false;
+ try{render();}
+ catch(err){notify('Data dimuat, tetapi tampilan gagal digambar. '+err.message,'error');}
+ saveView();saveCache();
 }
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+async function restoreSession(){
+ if(!token){showLogin();return;}
+ if(tokenExpired(token)){showLogin('Sesi telah berakhir. Silakan masuk kembali.');return;}
+ showBoot('Memuat data…',false);
+ let last='';
+ for(let i=0;i<4;i++){
+  try{
+   await load();
+   return;
+  }catch(err){
+   if(!token)return;
+   if(err&&err.unauthorized)return;
+   last=err&&err.message?err.message:'Gagal menghubungi server.';
+   if(i<3)await wait(700*(i+1));
+  }
+ }
+ if(!token)return;
+ showBoot(last+' Sesi Anda tetap tersimpan.',true);
+}
+
 const pages=[
  ['dashboard','Dashboard & LPJ','<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'],
  ['log','Log Harian','<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'],
@@ -363,9 +506,9 @@ function render(){
  $('nav').innerHTML=pages.map(p=>'<button data-action="nav" aria-label="'+esc(p[1])+'" data-id="'+p[0]+'" class="'+(page===p[0]?'active':'')+'" '+(page===p[0]?'aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+p[2]+'</svg><span class="nav-full">'+p[1]+'</span>'+(p[0]==='dashboard'?'<span class="nav-short" aria-hidden="true">Dashboard</span>':'')+'</button>').join('');
  $('pageTitle').textContent=pages.find(p=>p[0]===page)[1];
  $('period').value=period;
- $('todayLabel').textContent=fmtDate(data.today)+' WIB'+(writable()?'':' · Mode pantau');
+ $('todayLabel').textContent=fmtDate(data.today)+' WIB';
  $('userName').textContent=data.user.name;
- $('userRole').textContent=({SPV_OPS:'SPV Operasional',MANAJER:'Manajer · Mode pantau',FINANCE:'Admin Finance'})[data.user.role]||'';
+ $('userRole').textContent=({SPV_OPS:'SPV Operasional',MANAJER:'Manajer',FINANCE:'Admin Finance'})[data.user.role]||'';
  document.querySelectorAll('[data-write]').forEach(el=>el.hidden=!writable());
  $('content').innerHTML='<div class="stack">'+( {dashboard:renderDashboard,log:renderLog,kas:renderKas,alat:renderAlat,vendor:renderVendor}[page]())+'</div>';
 }
@@ -429,27 +572,27 @@ function cashList(){
  const match=x=>(filters.scope==='semua'||String(x.Tanggal).slice(0,7)===period)&&(!q||JSON.stringify(x).toLowerCase().includes(q));
  if(filters.cashTab==='mutasi'){
  const rows=data.mutasi.filter(match);
- return rows.length?'<div class="list">'+rows.map(x=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(x.Keterangan)+'</div><div class="item-meta">'+fmtDate(x.Tanggal)+' · '+esc(x.Peruntukan)+(x.No_Pekerjaan?' · '+esc(x.No_Pekerjaan)+' — '+esc(x.Nama_Project):'')+'</div></div><div class="amount">'+(x.Jenis==='Setor Balik Sisa'?'− ':'+ ')+rp(x.Nominal)+'</div></div><div class="item-foot">'+badge(x.Jenis)+'<div class="actions small">'+links(x.Link_Bukti)+'</div></div></article>').join('')+'</div>':empty('Belum ada mutasi kas pada periode ini.');
+ return rows.length?'<div class="list">'+rows.map(x=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(x.Keterangan)+'</div><div class="item-meta">'+fmtDate(x.Tanggal)+' · '+esc(x.Peruntukan)+(x.No_Pekerjaan?' · '+esc(x.No_Pekerjaan)+' — '+esc(x.Nama_Project):'')+'</div></div><div class="amount">'+(x.Jenis==='Setor Balik Sisa'?'− ':'+ ')+rp(x.Nominal)+'</div></div><div class="item-foot">'+badge(x.Jenis)+'<div class="actions small">'+links(x.Link_Bukti)+editBtn('Edit','edit-mutasi',x.ID_Mutasi)+deleteBtn('Dana_Masuk_Setor',x.ID_Mutasi,x.Keterangan||x.ID_Mutasi)+'</div></div></article>').join('')+'</div>':empty('Belum ada mutasi kas pada periode ini.');
  }
  const rows=data.pengeluaran.filter(x=>match(x)&&(!filters.pos||x.Pos_Utama===filters.pos)&&(!filters.nota||
  (filters.nota==='Duplikat'?x.Flag_Duplikat==='CEK DUPLIKAT':filters.nota==='Terlambat'?x.Status_Nota==='Menyusul'&&daysTo(x.Tanggal)<-2:x.Status_Nota===filters.nota)));
  if(!rows.length)return empty('Belum ada pengeluaran yang sesuai dengan filter.');
  return '<p class="muted small" style="margin-bottom:12px">'+rows.length+' transaksi · Total <strong>'+rp(sum(rows,'Nominal'))+'</strong></p><div class="list">'+rows.map(x=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(x.Uraian)+'</div><div class="item-meta">'+fmtDate(x.Tanggal)+' · '+esc(x.Pos_Utama)+' · '+esc(x.Sub_Pos)+'</div><div class="item-meta">'+esc(x.Lokasi_Atau_Unit)+(x.Nama_Project?' — '+esc(x.Nama_Project)+' · '+esc(x.Lokasi_Project):'')+' · '+esc(x.Qty)+' '+esc(x.Satuan)+'</div></div><div class="amount">'+rp(x.Nominal)+'</div></div>'+
  (x.Sisa_Material_Kembali?'<div class="item-meta">Sisa material kembali: '+esc(x.Sisa_Material_Kembali)+'</div>':'')+
- '<div class="item-foot"><div class="actions">'+badge(x.Status_Nota)+(x.Flag_Duplikat?badge(x.Flag_Duplikat):'')+'</div><div class="actions small">'+links(x.Link_Foto_Nota,'Lihat nota')+(x.Status_Nota!=='Ada'?writeBtn('Unggah nota susulan','upload',x.ID_Transaksi,'tiny'):'')+'</div></div></article>').join('')+'</div>';
+ '<div class="item-foot"><div class="actions">'+badge(x.Status_Nota)+(x.Flag_Duplikat?badge(x.Flag_Duplikat):'')+'</div><div class="actions small">'+links(x.Link_Foto_Nota,'Lihat nota')+(x.Status_Nota!=='Ada'?writeBtn('Unggah nota susulan','upload',x.ID_Transaksi,'tiny'):'')+editBtn('Edit','edit-expense',x.ID_Transaksi)+deleteBtn('Pengeluaran_Ops',x.ID_Transaksi,x.Uraian||x.ID_Transaksi)+'</div></div></article>').join('')+'</div>';
 }
 function renderAlat(){
  let h='<div class="toolbar">'+tabs('assetTab',[['alat','Inventaris Alat Kerja'],['kendaraan','Kendaraan Operasional']])+writeBtn(filters.assetTab==='alat'?'＋ Tambah Alat':'＋ Tambah Kendaraan',filters.assetTab==='alat'?'new-alat':'new-kendaraan')+'</div>';
  if(filters.assetTab==='alat'){
  h+=card('Inventaris Alat Kerja','Pantau pemegang, kondisi, pengembalian, dan biaya servis setiap alat.',
  '<div class="filters three-f">'+filterSelect('kondisi','Kondisi alat',data.options.kondisi,'Semua kondisi')+'</div>'+
- (()=>{const rows=data.alat.filter(a=>!filters.kondisi||a.Kondisi===filters.kondisi);return rows.length?'<div class="grid two">'+rows.map(a=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(a.Nama_Alat)+'</div><div class="item-meta">'+esc(a.Kode_Alat)+' · '+esc(a.Kategori)+'</div></div>'+badge(a.Kondisi)+'</div><div style="margin-top:10px">'+kv('Pemegang / lokasi',esc(a.Lokasi_Pemegang))+kv('Project terakhir',esc(a.Nama_Project_Terakhir||'—'))+kv('Pengembalian',badge(a.Checklist_Kembali))+kv('Cek terakhir',fmtDate(a.Tgl_Cek_Terakhir))+kv('Total biaya servis',rp(a.Total_Biaya_Servis))+'</div>'+(a.Catatan?'<p class="item-meta">'+esc(a.Catatan)+'</p>':'')+'<div class="item-foot">'+writeBtn('Perbarui alat','edit-alat',a.Kode_Alat,'tiny')+'</div></article>').join('')+'</div>':empty('Belum ada alat kerja.');})());
+ (()=>{const rows=data.alat.filter(a=>!filters.kondisi||a.Kondisi===filters.kondisi);return rows.length?'<div class="grid two">'+rows.map(a=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(a.Nama_Alat)+'</div><div class="item-meta">'+esc(a.Kode_Alat)+' · '+esc(a.Kategori)+'</div></div>'+badge(a.Kondisi)+'</div><div style="margin-top:10px">'+kv('Pemegang / lokasi',esc(a.Lokasi_Pemegang))+kv('Project terakhir',esc(a.Nama_Project_Terakhir||'—'))+kv('Pengembalian',badge(a.Checklist_Kembali))+kv('Cek terakhir',fmtDate(a.Tgl_Cek_Terakhir))+kv('Total biaya servis',rp(a.Total_Biaya_Servis))+'</div>'+(a.Catatan?'<p class="item-meta">'+esc(a.Catatan)+'</p>':'')+'<div class="item-foot">'+editBtn('Edit','edit-alat',a.Kode_Alat)+deleteBtn('Alat_Kerja',a.Kode_Alat,a.Nama_Alat||a.Kode_Alat)+'</div></article>').join('')+'</div>':empty('Belum ada alat kerja.');})());
  }else{
  h+=card('Kendaraan Operasional','Jadwal pajak, STNK, KIR, dan servis setiap kendaraan.',
  data.kendaraan.length?'<div class="grid two">'+data.kendaraan.map(v=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(v.Nama_Kendaraan)+'</div><div class="item-meta">'+esc(v.Plat_Nomor)+' · '+esc(v.Jenis)+'</div></div><span class="badge">'+Number(v.KM_Terakhir||0).toLocaleString('id-ID')+' km</span></div>'+
  '<div style="margin-top:10px">'+kv('Pemegang / lokasi',esc(v.Pemegang_Lokasi))+kv('Total biaya unit',rp(v.Total_Biaya_Unit))+'</div><div class="due">'+[
  ['Jatuh_Tempo_Pajak_Tahunan','Pajak tahunan'],['Jatuh_Tempo_STNK_5Th','STNK 5 tahunan'],['Jatuh_Tempo_KIR','KIR'],['Jadwal_Servis_Berikutnya','Servis berikutnya']
- ].map(([k,l])=>{const d=v[k],n=d?daysTo(d):null;return '<div>'+l+'<strong>'+fmtDate(d)+'</strong>'+(d?'<span style="color:'+(n<0?'var(--red)':n<=14?'var(--amber)':'var(--muted)')+'">'+countdown(n)+'</span>':'')+'</div>';}).join('')+'</div>'+(v.Catatan?'<p class="item-meta">'+esc(v.Catatan)+'</p>':'')+'<div class="item-foot">'+writeBtn('Perbarui kendaraan','edit-kendaraan',v.ID_Unit,'tiny')+'</div></article>').join('')+'</div>':empty('Belum ada kendaraan operasional.'));
+ ].map(([k,l])=>{const d=v[k],n=d?daysTo(d):null;return '<div>'+l+'<strong>'+fmtDate(d)+'</strong>'+(d?'<span style="color:'+(n<0?'var(--red)':n<=14?'var(--amber)':'var(--muted)')+'">'+countdown(n)+'</span>':'')+'</div>';}).join('')+'</div>'+(v.Catatan?'<p class="item-meta">'+esc(v.Catatan)+'</p>':'')+'<div class="item-foot">'+editBtn('Edit','edit-kendaraan',v.ID_Unit)+deleteBtn('Kendaraan_Ops',v.ID_Unit,(v.Nama_Kendaraan||'')+' '+(v.Plat_Nomor||v.ID_Unit))+'</div></article>').join('')+'</div>':empty('Belum ada kendaraan operasional.'));
  }
  return h;
 }
@@ -469,14 +612,14 @@ function renderVendor(){
  kv('Nilai deal',rp(t.Nilai_Deal))+kv('Sudah dibayar',rp(t.Sudah_Dibayar))+kv('Sisa bayar',rp(t.Sisa_Bayar))+
  '<div class="cp"><strong>'+esc(t.Nama_CP)+'</strong><div class="item-meta">+'+esc(t.No_WA_CP)+'</div></div>'+
  (t.Catatan?'<p class="item-meta">'+esc(t.Catatan)+'</p>':'')+
- '<div class="item-foot"><div class="actions">'+badge(t.Status_Bayar)+links(t.Link_Bukti_Bayar)+'</div><div class="actions">'+wa(t.No_WA_CP)+writeBtn('Perbarui / Bayar','edit-tugas',t.ID_Tugas,'tiny')+'</div></div></article>').join('')+'</div>':empty('Belum ada penugasan vendor.'));
+ '<div class="item-foot"><div class="actions">'+badge(t.Status_Bayar)+links(t.Link_Bukti_Bayar)+'</div><div class="actions">'+wa(t.No_WA_CP)+editBtn('Edit','edit-tugas',t.ID_Tugas)+deleteBtn('Penugasan_Vendor',t.ID_Tugas,t.ID_Tugas+' · '+(t.Nama_Vendor||''))+'</div></div></article>').join('')+'</div>':empty('Belum ada penugasan vendor.'));
  }
  return h;
 }
 function vendorList(){
  const q=filters.vq.toLowerCase();
  const rows=data.vendor.filter(v=>(!filters.kota||v.Kota_Area===filters.kota)&&(!filters.bidang||v.Bidang_Keahlian===filters.bidang)&&(!filters.rating||v.Rating===filters.rating)&&(!q||[v.Nama_Vendor,v.Nama_CP,v.Jabatan_CP,v.No_WA_CP].join(' ').toLowerCase().includes(q)));
- return rows.length?'<div class="grid two">'+rows.map(v=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(v.Nama_Vendor)+'</div><div class="item-meta">'+esc(v.Bidang_Keahlian)+' · '+esc(v.Kota_Area)+'</div></div>'+badge(v.Rating)+'</div><div class="cp"><div class="muted small">Contact Person</div><strong>'+esc(v.Nama_CP)+'</strong><div class="item-meta">'+esc(v.Jabatan_CP)+' · +'+esc(v.No_WA_CP)+'</div></div>'+kv('Acuan tarif',esc(v.Acuan_Tarif||'—'))+(v.Alamat_Basecamp?kv('Basecamp',esc(v.Alamat_Basecamp)):'')+(v.Catatan?'<p class="item-meta">'+esc(v.Catatan)+'</p>':'')+'<div class="item-foot">'+wa(v.No_WA_CP)+'<div class="actions">'+writeBtn('Edit','edit-vendor',v.ID_Vendor,'tiny')+writeBtn('Tugaskan','assign-vendor',v.ID_Vendor,'tiny')+'</div></div></article>').join('')+'</div>':empty('Belum ada vendor yang sesuai.');
+ return rows.length?'<div class="grid two">'+rows.map(v=>'<article class="item"><div class="item-head"><div><div class="item-title">'+esc(v.Nama_Vendor)+'</div><div class="item-meta">'+esc(v.Bidang_Keahlian)+' · '+esc(v.Kota_Area)+'</div></div>'+badge(v.Rating)+'</div><div class="cp"><div class="muted small">Contact Person</div><strong>'+esc(v.Nama_CP)+'</strong><div class="item-meta">'+esc(v.Jabatan_CP)+' · +'+esc(v.No_WA_CP)+'</div></div>'+kv('Acuan tarif',esc(v.Acuan_Tarif||'—'))+(v.Alamat_Basecamp?kv('Basecamp',esc(v.Alamat_Basecamp)):'')+(v.Catatan?'<p class="item-meta">'+esc(v.Catatan)+'</p>':'')+'<div class="item-foot">'+wa(v.No_WA_CP)+'<div class="actions">'+editBtn('Edit','edit-vendor',v.ID_Vendor)+deleteBtn('Vendor_Instalasi',v.ID_Vendor,v.Nama_Vendor||v.ID_Vendor)+writeBtn('Tugaskan','assign-vendor',v.ID_Vendor,'tiny')+'</div></div></article>').join('')+'</div>':empty('Belum ada vendor yang sesuai.');
 }
 
 function F(name,label,type='text',extra={}){return {name,label,type,...extra};}
@@ -566,8 +709,8 @@ function projectFields(){
 }
 function dateField(name='Tanggal',label='Tanggal'){return F(name,label,'date',{required:true,def:data.today,noFuture:true});}
 function amountField(name='Nominal',label='Nominal (Rp)',required=true){return F(name,label,'number',{required,min:required?1:0,step:'1'});}
-function expenseForm(){
- openForm({title:'Catat Pengeluaran',action:'savePengeluaran',values:{Tanggal:data.today,Pos_Utama:'Kantor & Mess',Qty:1,Satuan:'paket'},
+function expenseForm(existing=null){
+ openForm({title:existing?'Edit Pengeluaran':'Catat Pengeluaran',action:existing?'updatePengeluaran':'savePengeluaran',values:existing?{...existing,No_Pekerjaan:existing.Lokasi_Atau_Unit}:{Tanggal:data.today,Pos_Utama:'Kantor & Mess',Qty:1,Satuan:'paket'},
  fields:v=>{
  const pos=v.Pos_Utama,o=data.options;
  const subs=pos==='Kantor & Mess'?o.subKantor:pos==='Kendaraan & Alat'?o.subKendaraan:o.subProject;
@@ -592,8 +735,8 @@ function expenseForm(){
  notice:v=>v.Pos_Utama==='Project'&&v.Sub_Pos==='Pembayaran Vendor'?'Untuk pembayaran penugasan vendor, gunakan menu Vendor & CP agar tidak tercatat dua kali.':''
  });
 }
-function mutasiForm(){
- openForm({title:'Catat Dana Masuk / Setor Balik',action:'saveMutasiKas',values:{Tanggal:data.today,Jenis:'Dana Masuk',Peruntukan:'Umum'},
+function mutasiForm(existing=null){
+ openForm({title:existing?'Edit Dana Masuk / Setor Balik':'Catat Dana Masuk / Setor Balik',action:existing?'updateMutasiKas':'saveMutasiKas',values:existing?{...existing}:{Tanggal:data.today,Jenis:'Dana Masuk',Peruntukan:'Umum'},
  notice:'Dana Masuk dan Reimburse menambah saldo kas. Setor Balik Sisa mengurangi saldo kas.',
  fields:v=>[
  dateField(),F('Jenis','Jenis Mutasi','select',{required:true,options:data.options.jenisMutasi,blank:null}),
@@ -690,11 +833,11 @@ async function submitForm(e){
  // Sertakan identitas untuk pembaruan, termasuk kode yang dinonaktifkan.
  if(m.action==='saveLogHarian'){
   if(m.values.ID_Log)payload.ID_Log=m.values.ID_Log;
-  if(data.user.role==='SPV_OPS'&&(!Array.isArray(payload.Fokus_Aktivitas)||!payload.Fokus_Aktivitas.length)){
+  if((data.user.role==='SPV_OPS'||data.user.role==='MANAJER')&&m.fields(m.values).some(f=>f.name==='Fokus_Aktivitas')&&(!Array.isArray(payload.Fokus_Aktivitas)||!payload.Fokus_Aktivitas.length)){
    $('formError').textContent='Pilih minimal satu fokus aktivitas.';$('formError').hidden=false;return;
   }
  }
- if(m.action==='saveLogHarian'&&data.user.role==='SPV_OPS'&&m.timeline){
+ if(m.action==='saveLogHarian'&&(data.user.role==='SPV_OPS'||data.user.role==='MANAJER')&&m.timeline){
   try{
    const timeline=timelinePayload();
    const supported=data.options&&Array.isArray(data.options.statusTimelineProyek);
@@ -709,7 +852,7 @@ async function submitForm(e){
    return;
   }
  }
- for(const k of ['Kode_Alat','ID_Unit','ID_Vendor','ID_Tugas','ID_Transaksi'])if(m.values[k])payload[k]=m.values[k];
+ for(const k of ['Kode_Alat','ID_Unit','ID_Vendor','ID_Tugas','ID_Transaksi','ID_Mutasi'])if(m.values[k])payload[k]=m.values[k];
  if(m.action==='updatePenugasanVendor')delete payload.Sudah_Dibayar;
  payload.requestId=m.requestId;
  if(m.action==='uploadNotaSusulan'&&!payload.foto){$('formError').textContent='Pilih foto nota terlebih dahulu.';$('formError').hidden=false;return;}
@@ -897,8 +1040,8 @@ function renderLog(){
  const rows=periodLogs();
  const tableRows=rows.map(x=>{
   let buttons='';
-  if(ownLog(x))buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
-  if(data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>';
+  if(ownLog(x)||data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
+  if(data.user.role==='MANAJER')buttons+='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>'+deleteBtn('Log_Harian_Ops',x.ID_Log,x.ID_Log+' · '+fmtDate(x.Tanggal));
   return '<tr><td><div class="item-title">'+fmtDate(x.Tanggal)+'</div><div class="item-meta">'+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+'</div><div class="item-meta">'+esc(x.ID_Log)+'</div>'+(buttons?'<div style="margin-top:10px">'+buttons+'</div>':'')+'</td>'+
    '<td><div class="log-tags" style="margin-top:0">'+logBadge('Nologaten: ',x.Status_Kantor_Nologaten)+logBadge('Maguwo: ',x.Status_Kantor_Maguwo)+logBadge('Briefing K3: ',x.Briefing_K3)+'</div>'+
    '<div class="log-tags">'+focusList(x.Fokus_Aktivitas).map(f=>'<span class="badge">'+esc(f)+'</span>').join('')+'</div>'+
@@ -911,8 +1054,8 @@ function renderLog(){
  }).join('');
  const cards=rows.map(x=>{
   let buttons='';
-  if(ownLog(x))buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
-  if(data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>';
+  if(ownLog(x)||data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
+  if(data.user.role==='MANAJER')buttons+='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>'+deleteBtn('Log_Harian_Ops',x.ID_Log,x.ID_Log+' · '+fmtDate(x.Tanggal));
   return '<article class="item log-item"><div class="item-head"><div><div class="item-title">'+fmtDate(x.Tanggal)+' · '+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+' · '+esc(x.ID_Log)+'</div></div>'+buttons+'</div>'+
    '<div class="log-tags">'+logBadge('Nologaten: ',x.Status_Kantor_Nologaten)+logBadge('Maguwo: ',x.Status_Kantor_Maguwo)+logBadge('Briefing K3: ',x.Briefing_K3)+'</div>'+
    '<div class="log-tags">'+focusList(x.Fokus_Aktivitas).map(f=>'<span class="badge">'+esc(f)+'</span>').join('')+'</div>'+
@@ -929,8 +1072,9 @@ function renderLog(){
  return h;
 }
 function logForm(existing=null){
- if(!data||data.user.role!=='SPV_OPS'||!Array.isArray(data.logHarian))return;
- if(existing&&!ownLog(existing))return;
+ if(!data||!Array.isArray(data.logHarian))return;
+ if(!existing&&data.user.role!=='SPV_OPS')return;
+ if(existing&&!(ownLog(existing)||data.user.role==='MANAJER'))return;
  const a=dailyActivity();
  const values=existing?{...existing,Fokus_Aktivitas:focusList(existing.Fokus_Aktivitas)}:{Tanggal:data.today,Fokus_Aktivitas:[],Status_Kantor_Nologaten:'Aman',Status_Kantor_Maguwo:'Aman',Briefing_K3:''};
  const summary='Data hari ini: '+a.expenses.length+' transaksi pengeluaran ('+rp(a.total)+'), '+a.pending.length+' nota menyusul, '+a.alat+' update alat, '+a.kendaraan+' update kendaraan, '+a.vendor+' update vendor, dan '+a.tugas+' penugasan vendor.';
@@ -975,13 +1119,37 @@ function exportCSV(){
  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='LPJ-Operasional-295-'+period+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+let pendingDelete=null;
+function confirmDelete(tab,id,label){
+ if(!canDelete())return;
+ pendingDelete={tab,id};
+ modalState=null;
+ openModal('Hapus data','<p>Hapus <strong>'+esc(label||id)+'</strong> ('+esc(id)+')?</p><p class="muted small">Data akan diarsipkan ke tab Arsip_Hapus. File bukti di Drive tidak dihapus.</p><div class="dialog-foot"><button type="button" class="btn" data-action="close">Batal</button><button type="button" class="btn danger" data-action="confirm-delete">Hapus</button></div>');
+}
+async function performDelete(){
+ if(!pendingDelete||!canDelete()||busy)return;
+ const job=pendingDelete;
+ busy=true;
+ try{
+  await api('deleteRecord',{tab:job.tab,id:job.id});
+  pendingDelete=null;busy=false;closeModal();
+  notify('Data berhasil dihapus dan diarsipkan.');
+  await load();
+ }catch(err){
+  busy=false;
+  notify(err.message,'error');
+ }
+}
+
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  const a=b.dataset.action,id=b.dataset.id||'';
  if(a==='close')return closeModal();
  if(a==='logout'){showLogin();return;}
+ if(a==='retry-session'){restoreSession();return;}
  if(!data)return;
- if(a==='nav'){page=id;render();window.scrollTo(0,0);}
+ if(a==='nav'){page=id;saveView();render();window.scrollTo(0,0);}
  else if(a==='tab'){filters[b.dataset.key]=id;render();}
  else if(a==='refresh'){b.disabled=true;try{await load();}catch(err){notify(err.message,'error');}finally{b.disabled=false;}}
  else if(a==='print')window.print();
@@ -995,18 +1163,22 @@ document.addEventListener('click',async e=>{
   openModal(({tanpaNota:'Nota belum lengkap > H+2',duplikat:'Indikasi transaksi duplikat',jatuhTempo:'Jatuh tempo ≤ 14 hari'})[id],alarmItems(data.summary.alarm[id]));
  }
  else if(a==='remove-file'){collect();delete modalState.files[id];drawForm();}
+ else if(a==='delete-record')confirmDelete(b.dataset.tab,id,b.dataset.label||id);
+ else if(a==='confirm-delete')performDelete();
+ else if(canEdit()&&a==='edit-expense')expenseForm(data.pengeluaran.find(x=>x.ID_Transaksi===id));
+ else if(canEdit()&&a==='edit-mutasi')mutasiForm(data.mutasi.find(x=>x.ID_Mutasi===id));
+ else if(canEdit()&&a==='edit-alat')alatForm(data.alat.find(x=>x.Kode_Alat===id));
+ else if(canEdit()&&a==='edit-kendaraan')kendaraanForm(data.kendaraan.find(x=>x.ID_Unit===id));
+ else if(canEdit()&&a==='edit-vendor')vendorForm(data.vendor.find(x=>x.ID_Vendor===id));
+ else if(canEdit()&&a==='edit-tugas')tugasForm(data.penugasan.find(x=>x.ID_Tugas===id));
  else if(writable()){
   if(a==='new-expense')expenseForm();
   else if(a==='new-mutasi')mutasiForm();
   else if(a==='upload')uploadForm(id);
   else if(a==='new-alat')alatForm();
-  else if(a==='edit-alat')alatForm(data.alat.find(x=>x.Kode_Alat===id));
   else if(a==='new-kendaraan')kendaraanForm();
-  else if(a==='edit-kendaraan')kendaraanForm(data.kendaraan.find(x=>x.ID_Unit===id));
   else if(a==='new-vendor')vendorForm();
-  else if(a==='edit-vendor')vendorForm(data.vendor.find(x=>x.ID_Vendor===id));
   else if(a==='new-tugas')tugasForm();
-  else if(a==='edit-tugas')tugasForm(data.penugasan.find(x=>x.ID_Tugas===id));
   else if(a==='assign-vendor')tugasForm(null,id);
  }
 });
@@ -1023,7 +1195,7 @@ document.addEventListener('change',async e=>{
  const el=e.target;
  if(el.id==='period'){
   if(!el.value){el.value=period;return;}
-  const old=period;period=el.value;
+  const old=period;period=el.value;saveView();
   try{await load();}catch(err){period=old;el.value=old;notify(err.message,'error');}
   return;
  }
@@ -1072,13 +1244,13 @@ $('loginForm').addEventListener('submit',async e=>{
  const b=$('loginBtn');b.disabled=true;$('loginError').hidden=true;
  try{
   const result=await api('login',{email:$('loginEmail').value.trim(),pin:$('loginPin').value});
-  store(result.token);$('loginPin').value='';period=currentMonth();await load();
+  store(result.token);$('loginPin').value='';period=currentMonth();page='dashboard';saveView();await load();
  }catch(err){$('loginError').textContent=err.message;$('loginError').hidden=false;}
  finally{b.disabled=false;}
 });
 document.addEventListener('submit',e=>{if(e.target.id==='entityForm')submitForm(e);});
 $('modal').addEventListener('cancel',e=>{if(busy)e.preventDefault();else modalState=null;});
-if(token)load().catch(err=>showLogin(err.message));
+if(token)restoreSession();else showLogin();
 
 </script>
 </body>

@@ -168,7 +168,8 @@ await ev("(()=>{const c=document.querySelectorAll('[data-multi-name=Fokus_Aktivi
  assert.equal(await ev("document.querySelectorAll('[data-action=new-expense]:not([hidden])').length"),0);
 
  await click('nav','log');
- assert.equal(await ev("document.querySelectorAll('[data-action=new-log],[data-action=edit-log]').length"),0);
+ assert.equal(await ev("document.querySelectorAll('[data-action=new-log]').length"),0);
+ assert.ok(await ev("document.querySelectorAll('[data-action=edit-log]').length")>=1);
  await ev("document.querySelector('[data-action=note-log]').click()");
  await ev("document.getElementById('f-Catatan_Manajer').value='Catatan manajer pengujian';document.getElementById('entityForm').requestSubmit()");
  await wait(400);

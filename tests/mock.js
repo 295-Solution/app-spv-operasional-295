@@ -11,6 +11,8 @@ function createMock(){
    getLastRow(){let n=rows.length;return n;},
    getMaxRows(){return sh.max||1000;},
    insertRowsAfter(a,n){sh.max=sh.getMaxRows()+n;},
+   deleteRow(r){rows.splice(r-1,1);},
+   setFrozenRows(){},
    getRange(r,c,nr=1,nc=1){
     if(typeof r==='string'){const m=/^([A-Z]+)(\d+)$/.exec(r);c=m[1].charCodeAt(0)-64;r=Number(m[2]);}
     const get=(i,j)=>rows[r-1+i]?.[c-1+j]??'';
@@ -32,7 +34,7 @@ function createMock(){
  const master=[['Sub_Pos',...Array(6).fill('')],...schema.options.subKantor.map(s=>[s,'','','','','',''])];
  const ms=makeSheet('Master_Referensi',master[0]);ms.rows.push(...master.slice(1));
  const ds=makeSheet('Dashboard_Audit',['']);ds.rows[2]=['Parameter Bulan','2026-12'];
- const ss={getSheetByName:n=>sheets[n]||null,getOwner:()=>({getEmail:()=> 'owner@example.test'})};
+ const ss={getSheetByName:n=>sheets[n]||null,insertSheet:n=>makeSheet(n,['']),getOwner:()=>({getEmail:()=> 'owner@example.test'})};
  function iterator(a){let i=0;return {hasNext:()=>i<a.length,next:()=>a[i++]};}
  const ctx={
   console:{log(){},error(){}},Date,JSON,Math,

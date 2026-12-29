@@ -51,7 +51,8 @@ test('timeline: simpan multi-proyek, status terberat, dan muat ulang untuk edit'
 });
 function badManager(m,manager,id){
  const r=m.call('saveLogHarian',{ID_Log:id,Catatan_Manajer:'x',Detail_Timeline_Proyek:[]},manager);
- assert.equal(r.ok,false);
+ assert.equal(r.ok,true,r.error);
+ assert.equal(r.data.record.PIC_SPV,'SPV_OPS');
 }
 
 test('timeline: validasi nama, status, progres, tanggal, dan catatan wajib',()=>{

@@ -189,10 +189,12 @@ test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=
  const old=ok('saveLogHarian',log({Tanggal:'2026-01-15'}));
  assert.equal(old.record.Periode,'2026-01');
 
- bad('saveLogHarian',{ID_Log:a.id,Catatan_Manajer:'Coba ubah',Ringkasan_Pekerjaan:'Diubah'},manager);
+ const mgrEdit=ok('saveLogHarian',{ID_Log:a.id,Catatan_Manajer:'Coba ubah',Ringkasan_Pekerjaan:'Diubah'},manager);
+ assert.equal(mgrEdit.record.Ringkasan_Pekerjaan,'Diubah');
+ assert.equal(mgrEdit.record.PIC_SPV,'SPV_OPS');
  const note=ok('saveLogHarian',{ID_Log:a.id,Catatan_Manajer:'Segera tindak lanjuti.'},manager);
  assert.equal(note.record.Catatan_Manajer,'Segera tindak lanjuti.');
- assert.equal(note.record.Ringkasan_Pekerjaan,'Pemeriksaan kedua kantor');
+ assert.equal(note.record.Ringkasan_Pekerjaan,'Diubah');
  bad('savePengeluaran',expense(),manager);
 
  const edited=ok('saveLogHarian',{ID_Log:a.id,Ringkasan_Pekerjaan:'Pemeriksaan selesai',Catatan_Manajer:'Timpa'});
@@ -226,3 +228,4 @@ test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=
 });
 
 require('./timeline.test');
+require('./v13.test');
