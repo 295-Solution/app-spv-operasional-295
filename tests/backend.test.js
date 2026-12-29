@@ -183,11 +183,8 @@ test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=
  assert.equal(a.record.Catatan_Manajer,'');
  assert.equal(a.record.Fokus_Aktivitas,'Operasional Kantor Nologaten & Maguwo, Briefing / K3 & Absensi Tim');
 
- const b=ok('saveLogHarian',log({Kendala_Eskalasi:'=1+1'}));
- assert.equal(b.id,'LHO_'+today.replace(/-/g,'')+'_002');
- assert.equal(b.record.Kendala_Eskalasi,'=1+1');
- const old=ok('saveLogHarian',log({Tanggal:'2026-01-15'}));
- assert.equal(old.record.Periode,'2026-01');
+ bad('saveLogHarian',log({Kendala_Eskalasi:'=1+1'}));
+ bad('saveLogHarian',log({Tanggal:'2026-01-15'}));
 
  const mgrEdit=ok('saveLogHarian',{ID_Log:a.id,Catatan_Manajer:'Coba ubah',Ringkasan_Pekerjaan:'Diubah'},manager);
  assert.equal(mgrEdit.record.Ringkasan_Pekerjaan,'Diubah');
@@ -197,14 +194,14 @@ test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=
  assert.equal(note.record.Ringkasan_Pekerjaan,'Diubah');
  bad('savePengeluaran',expense(),manager);
 
- const edited=ok('saveLogHarian',{ID_Log:a.id,Ringkasan_Pekerjaan:'Pemeriksaan selesai',Catatan_Manajer:'Timpa'});
+ const edited=ok('saveLogHarian',{ID_Log:a.id,Ringkasan_Pekerjaan:'Pemeriksaan selesai',Kendala_Eskalasi:'=1+1',Catatan_Manajer:'Timpa'});
  assert.equal(edited.id,a.id);
  assert.equal(edited.record.Ringkasan_Pekerjaan,'Pemeriksaan selesai');
+ assert.equal(edited.record.Kendala_Eskalasi,'=1+1');
  assert.equal(edited.record.Catatan_Manajer,'Segera tindak lanjuti.');
  assert.equal(edited.record.Periode,period);
 
- const moved=ok('saveLogHarian',{ID_Log:b.id,Tanggal:'2026-01-16'});
- assert.equal(moved.record.Periode,'2026-01');
+ bad('saveLogHarian',{ID_Log:a.id,Tanggal:'2026-01-16'});
 
  const users=JSON.parse(m.props.ALLOWED_USERS_JSON);
  users.push({...users[0],email:'other@example.test',name:'SPV Lain'});
@@ -218,14 +215,12 @@ test('saveLogHarian: tambah, edit, validasi, catatan manajer, dan bootstrap',()=
  bad('saveLogHarian',log(),f.data.token);
 
  const boot=ok('bootstrap',{period},manager);
- assert.equal(boot.logHarian.length,3);
+ assert.equal(boot.logHarian.length,1);
  assert.equal(boot.logHarian[0].ID_Log,a.id);
- assert.deepEqual(boot.logHarian.map(x=>x.Tanggal),boot.logHarian.map(x=>x.Tanggal).slice().sort().reverse());
- assert.deepEqual(boot.logHarianPeriode.map(x=>x.ID_Log),boot.logHarian.filter(x=>x.Tanggal.slice(0,7)===period).map(x=>x.ID_Log));
- const jan=ok('bootstrap',{period:'2026-01'});
- assert.deepEqual(jan.logHarianPeriode.map(x=>x.ID_Log),[b.id,old.id]);
- assert.equal(m.sheets.Log_Harian_Ops.rows.length,4);
+ assert.deepEqual(boot.logHarianPeriode.map(x=>x.ID_Log),[a.id]);
+ assert.equal(m.sheets.Log_Harian_Ops.rows.length,2);
 });
 
 require('./timeline.test');
 require('./v13.test');
+require('./v14.test');

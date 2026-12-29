@@ -43,10 +43,10 @@ test('timeline: simpan multi-proyek, status terberat, dan muat ulang untuk edit'
  assert.equal(noted.record.Detail_Timeline_Proyek.length,2);
  badManager(m,manager,saved.id);
 
- assert.equal(ok('saveLogHarian',log({Detail_Timeline_Proyek:[a]})).record.Status_Timeline_Proyek,'Sesuai Timeline');
- assert.equal(ok('saveLogHarian',log({Detail_Timeline_Proyek:[b,a]})).record.Status_Timeline_Proyek,'Terlambat');
- assert.equal(ok('saveLogHarian',log({Detail_Timeline_Proyek:[c,a]})).record.Status_Timeline_Proyek,'Berisiko Molor');
- const defaults=ok('saveLogHarian',log({Detail_Timeline_Proyek:[{namaProyek:'Tanpa progres',status:'Sesuai Timeline'},project({progresPct:null}),project({progresPct:'0'})]}));
+ assert.equal(ok('saveLogHarian',log({ID_Log:saved.id,Detail_Timeline_Proyek:[a]})).record.Status_Timeline_Proyek,'Sesuai Timeline');
+ assert.equal(ok('saveLogHarian',log({ID_Log:saved.id,Detail_Timeline_Proyek:[b,a]})).record.Status_Timeline_Proyek,'Terlambat');
+ assert.equal(ok('saveLogHarian',log({ID_Log:saved.id,Detail_Timeline_Proyek:[c,a]})).record.Status_Timeline_Proyek,'Berisiko Molor');
+ const defaults=ok('saveLogHarian',log({ID_Log:saved.id,Detail_Timeline_Proyek:[{namaProyek:'Tanpa progres',status:'Sesuai Timeline'},project({progresPct:null}),project({progresPct:'0'})]}));
  assert.deepEqual(defaults.record.Detail_Timeline_Proyek.map(p=>p.progresPct),[0,0,0]);
 });
 function badManager(m,manager,id){
@@ -89,14 +89,17 @@ test('timeline: mode Tidak Ada Proyek Aktif dan JSON kosong atau invalid',()=>{
   {Tidak_Ada_Proyek_Aktif:true,Detail_Timeline_Proyek:[project()]},
   {Status_Timeline_Proyek:'Tidak Ada Proyek Aktif',Detail_Timeline_Proyek:[project()]}
  ];
+ let firstId=null;
  for(const c of cases){
-  const r=ok('saveLogHarian',log(c)).record;
+  const res=ok('saveLogHarian',log(firstId?{ID_Log:firstId,...c}:c));
+  firstId=res.id;
+  const r=res.record;
   assert.equal(r.Status_Timeline_Proyek,'Tidak Ada Proyek Aktif');
   assert.equal(r.Ringkasan_Timeline_Proyek,'Tidak ada proyek aktif');
   assert.equal(r.Detail_Timeline_JSON,'[]');
   assert.deepEqual(r.Detail_Timeline_Proyek,[]);
  }
- const saved=ok('saveLogHarian',log({Detail_Timeline_Proyek:[project()]}));
+ const saved=ok('saveLogHarian',log({ID_Log:firstId,Detail_Timeline_Proyek:[project()]}));
  const cleared=ok('saveLogHarian',{ID_Log:saved.id,Tidak_Ada_Proyek_Aktif:true});
  assert.equal(cleared.record.Status_Timeline_Proyek,'Tidak Ada Proyek Aktif');
  assert.deepEqual(cleared.record.Detail_Timeline_Proyek,[]);

@@ -4,7 +4,8 @@
  * Kredensial hanya disimpan dalam Script Properties.
  */
 var APP_TITLE_ = 'Aplikasi SPV Operasional — 295 Technology Solution';
-var APP_BUILD_ = 'v1.3-sesi-edit-hapus';
+var APP_BUILD_ = 'v1.4-batas-log-riwayat-ops';
+var LOG_REVISION_HEADERS_ = ['ID_Revisi','ID_Log','Tanggal_Log','Waktu_Edit','Editor','Setelah_Batas','Alasan_Edit','Perubahan'];
 var APP_TZ_ = 'Asia/Jakarta';
 var APP_SPREADSHEET_ID_ = '1gmXg3M4ixnooo44hXmfRx4kptWuRYk60lZPWB_LC1LA';
 var AUTH_CONFIG_VERSION_ = '2026-12-28-v1';
@@ -462,8 +463,29 @@ function spreadsheet_() {
 }
 function sheet_(ss,n) { var s=ss.getSheetByName(n);if(!s)throw new Error('Tab "'+n+'" tidak ditemukan.');return s; }
 function isDate_(v){return Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v.getTime());}
-function today_(){return Utilities.formatDate(new Date(),APP_TZ_,'yyyy-MM-dd');}
-function now_(){return Utilities.formatDate(new Date(),APP_TZ_,"yyyy-MM-dd HH:mm:ss");}
+function nowDate_(){return new Date();}
+function today_(){return Utilities.formatDate(nowDate_(),APP_TZ_,'yyyy-MM-dd');}
+function now_(){return Utilities.formatDate(nowDate_(),APP_TZ_,"yyyy-MM-dd HH:mm:ss");}
+function addDaysStr_(d,delta){
+  var ms=Date.parse(d+'T00:00:00Z')+delta*86400000;
+  var x=new Date(ms);
+  return x.getUTCFullYear()+'-'+('0'+(x.getUTCMonth()+1)).slice(-2)+'-'+('0'+x.getUTCDate()).slice(-2);
+}
+function wibClock_(){
+  var d=nowDate_();
+  var date=Utilities.formatDate(d,APP_TZ_,'yyyy-MM-dd');
+  var hhmm=Utilities.formatDate(d,APP_TZ_,'HH:mm');
+  var parts=hhmm.split(':');
+  var minuteOfDay=Number(parts[0])*60+Number(parts[1]);
+  return {
+    now:d,
+    date:date,
+    hhmm:hhmm,
+    waktuEdit:Utilities.formatDate(d,APP_TZ_,'yyyy-MM-dd HH:mm')+' WIB',
+    minuteOfDay:minuteOfDay,
+    defaultLogDate:minuteOfDay<=1?addDaysStr_(date,-1):date
+  };
+}
 function str_(v){return v===null||v===undefined?'':String(v);}
 function dateStr_(v){return isDate_(v)?Utilities.formatDate(v,APP_TZ_,'yyyy-MM-dd'):str_(v).trim();}
 function num_(v){var n=Number(v);return isFinite(n)?n:0;}
@@ -840,14 +862,17 @@ function bootstrap_(ss,p) {
     if(!validPeriod_(period))period=today_().slice(0,7);
   }
   if(!validPeriod_(period))invalid_('Periode harus berformat YYYY-MM.');
-  var db=loadDb_(ss),today=today_(),summary=buildSummary_(db,period,today);
-  var logs=db.Log_Harian_Ops.slice().sort(function(a,b){return str_(b.Tanggal).localeCompare(str_(a.Tanggal))||str_(b.Jam_Kirim).localeCompare(str_(a.Jam_Kirim))||b._row-a._row;}).map(logRecord_);
+  var clk=wibClock_(),db=loadDb_(ss),today=clk.date,summary=buildSummary_(db,period,today);
+  var revisions=readLogRevisions_(ss);
+  var logs=attachRevisions_(db.Log_Harian_Ops.slice().sort(function(a,b){return str_(b.Tanggal).localeCompare(str_(a.Tanggal))||str_(b.Jam_Kirim).localeCompare(str_(a.Jam_Kirim))||b._row-a._row;}).map(logRecord_),revisions);
   var newest=function(a){return a.slice().sort(function(x,y){return str_(y.Tanggal).localeCompare(str_(x.Tanggal))||y._row-x._row;}).map(clean_);};
   var options={};
   Object.keys(OPTIONS_).forEach(function(k){options[k]=OPTIONS_[k];});
   options.proyekSuggestions=projectSuggestions_(db);
   return {
-    user:AUTH_USER_,period:period,today:today,summary:summary,
+    build:APP_BUILD_,user:AUTH_USER_,period:period,today:today,
+    serverTimeWib:{date:clk.date,hhmm:clk.hhmm,minuteOfDay:clk.minuteOfDay,defaultLogDate:clk.defaultLogDate},
+    summary:summary,
     mutasi:newest(db.Dana_Masuk_Setor),pengeluaran:newest(db.Pengeluaran_Ops),
     alat:db.Alat_Kerja.map(clean_),kendaraan:db.Kendaraan_Ops.map(clean_),
     vendor:db.Vendor_Instalasi.map(clean_),penugasan:newest(db.Penugasan_Vendor),
@@ -1231,8 +1256,111 @@ function timelineFields_(p,old) {
   return {Status_Timeline_Proyek:overall,Ringkasan_Timeline_Proyek:summary,Detail_Timeline_JSON:json};
 }
 
+function logRevisionSheet_(ss,createIfMissing) {
+  var n='Riwayat_Edit_Log';
+  var sh=ss.getSheetByName(n);
+  if(!sh){
+    if(!createIfMissing)return null;
+    sh=ss.insertSheet(n);
+    sh.getRange(1,1,1,LOG_REVISION_HEADERS_.length).setValues([LOG_REVISION_HEADERS_]);
+    sh.setFrozenRows(1);
+    return sh;
+  }
+  var header=sh.getRange(1,1,1,LOG_REVISION_HEADERS_.length).getValues()[0];
+  LOG_REVISION_HEADERS_.forEach(function(k,i){
+    if(String(header[i])!==k)throw new Error('Struktur tab Riwayat_Edit_Log berubah pada kolom '+(i+1)+'.');
+  });
+  return sh;
+}
+function readLogRevisions_(ss) {
+  var sh=logRevisionSheet_(ss,false);
+  if(!sh)return [];
+  var last=Math.max(1,sh.getLastRow());
+  if(last<=1)return [];
+  var vals=sh.getRange(2,1,last-1,LOG_REVISION_HEADERS_.length).getValues();
+  var out=[];
+  for(var i=0;i<vals.length;i++){
+    var r=vals[i];
+    if(r[0]===''||r[0]===null||r[0]===undefined)continue;
+    var o={_row:i+2};
+    LOG_REVISION_HEADERS_.forEach(function(k,j){
+      var v=r[j];
+      o[k]=k==='Tanggal_Log'?dateStr_(v):(v===null||v===undefined?'':String(v));
+    });
+    out.push(o);
+  }
+  return out.sort(function(a,b){return str_(b.Waktu_Edit).localeCompare(str_(a.Waktu_Edit))||b._row-a._row;}).map(clean_);
+}
+function attachRevisions_(logs,revisions) {
+  var map=Object.create(null);
+  (revisions||[]).forEach(function(r){
+    var id=str_(r.ID_Log);
+    if(!map[id])map[id]=[];
+    map[id].push(r);
+  });
+  return logs.map(function(l){
+    var list=map[str_(l.ID_Log)]||[];
+    l.Revisi_Log=list;
+    l.Jumlah_Edit=list.length;
+    l.Edit_Terakhir=list.length?list[0].Waktu_Edit:'';
+    l.Diedit_Setelah_Batas=list.some(function(r){return r.Setelah_Batas==='Ya';});
+    return l;
+  });
+}
+function diffSnippet_(v) {
+  var s=str_(v).replace(new RegExp("\\s+","g"),' ').trim();
+  if(!s)return '(kosong)';
+  return s.length>160?s.slice(0,157)+'...':s;
+}
+function buildLogChanges_(old,nextFields) {
+  var labels=[
+    ['Fokus_Aktivitas','Fokus Aktivitas'],
+    ['Status_Kantor_Nologaten','Status Kantor Nologaten'],
+    ['Status_Kantor_Maguwo','Status Kantor Maguwo'],
+    ['Briefing_K3','Briefing K3'],
+    ['Tim_Hadir','Tim Hadir'],
+    ['Ringkasan_Pekerjaan','Ringkasan Pekerjaan'],
+    ['Kendala_Eskalasi','Kendala / Eskalasi'],
+    ['Rencana_Besok','Rencana Besok'],
+    ['Status_Timeline_Proyek','Status Timeline'],
+    ['Ringkasan_Timeline_Proyek','Ringkasan Timeline']
+  ];
+  var changes=[];
+  labels.forEach(function(pair){
+    var k=pair[0],lbl=pair[1];
+    if(!has_(nextFields,k))return;
+    var a=str_(old[k]).trim(),b=str_(nextFields[k]).trim();
+    if(a!==b)changes.push(lbl+': '+diffSnippet_(a)+' -> '+diffSnippet_(b));
+  });
+  if(has_(nextFields,'Detail_Timeline_JSON')&&!changes.some(function(c){return c.indexOf('Ringkasan Timeline:')===0||c.indexOf('Status Timeline:')===0;})){
+    if(str_(old.Detail_Timeline_JSON).trim()!==str_(nextFields.Detail_Timeline_JSON).trim()){
+      changes.push('Detail Timeline Proyek: diperbarui');
+    }
+  }
+  return changes;
+}
+function recordLogRevision_(ss,clk,user,old,afterCutoff,alasan,changes) {
+  var sh=logRevisionSheet_(ss,true);
+  var revId='REV_'+Utilities.formatDate(clk.now,APP_TZ_,'yyyyMMddHHmmss')+'_'+Utilities.getUuid().replace(new RegExp('-','g'),'').slice(0,6).toUpperCase();
+  var editor=user.name+' ('+user.email+' | '+user.role+')';
+  var row=Math.max(sh.getLastRow(),1)+1;
+  var summary=changes.join('; ');
+  if(summary.length>45000)summary=summary.slice(0,45000);
+  sh.getRange(row,1,1,LOG_REVISION_HEADERS_.length).setValues([[
+    revId,
+    str_(old.ID_Log),
+    str_(old.Tanggal),
+    "'"+clk.waktuEdit,
+    editor,
+    afterCutoff?'Ya':'Tidak',
+    alasan,
+    summary
+  ]]);
+  return revId;
+}
+
 function saveLogHarian_(ctx,p) {
-  var ss=ctx.ss,n='Log_Harian_Ops',user=AUTH_USER_;
+  var ss=ctx.ss,n='Log_Harian_Ops',user=AUTH_USER_,clk=wibClock_();
   var editId=text_(p.ID_Log||p.id||'','ID Log',false,100);
   if(user.role==='MANAJER'){
     if(!editId)invalid_('Manajer tidak dapat membuat log harian baru. Gunakan Edit pada log yang sudah ada.');
@@ -1243,7 +1371,8 @@ function saveLogHarian_(ctx,p) {
       var mt=readTable_(ss,n),ml=find_(mt,n,editId);
       var note=text_(p.Catatan_Manajer,'Catatan Manajer',false,2000);
       var mr=writeRecord_(ss,n,mt,{Catatan_Manajer:note},ml);
-      return {id:ml.ID_Log,record:logRecord_(saved_(ss,n,mr)),warnings:[]};
+      var noteRec=attachRevisions_([logRecord_(saved_(ss,n,mr))],readLogRevisions_(ss))[0];
+      return {id:ml.ID_Log,record:noteRec,warnings:[]};
     }
   }
   if(user.role!=='SPV_OPS'&&user.role!=='MANAJER')invalid_('Hanya SPV Operasional yang dapat mengisi log harian.');
@@ -1255,8 +1384,29 @@ function saveLogHarian_(ctx,p) {
     cacheKey='LHO_'+sha256_(user.email+'|'+ctx.requestId);
     if(cache.get(cacheKey))invalid_('Permintaan ini sudah tersimpan. Muat ulang data untuk melihat hasilnya.');
   }
+  var tanggal;
+  var afterCutoff=false;
+  if(!old){
+    var rawDate=p.Tanggal===undefined||p.Tanggal===null||String(p.Tanggal).trim()===''?clk.defaultLogDate:p.Tanggal;
+    tanggal=date_(rawDate,'Tanggal',true,false,false);
+    if(tanggal>clk.date)invalid_('Tanggal log tidak boleh melebihi hari ini.');
+    var yesterday=addDaysStr_(clk.date,-1);
+    var inWindow=(tanggal===clk.date)||(tanggal===yesterday&&clk.minuteOfDay<=1);
+    if(!inWindow)invalid_('Batas pengisian log harian untuk tanggal '+tanggal+' sudah lewat (maksimal pukul 00.01 WIB hari berikutnya).');
+    var dupLog=t.records.some(function(r){return str_(r.Tanggal)===tanggal&&norm_(r.PIC_SPV)===norm_(user.name);});
+    if(dupLog)invalid_('Log harian untuk tanggal '+tanggal+' sudah ada. Gunakan tombol Edit pada log tersebut untuk memperbarui.');
+  }else{
+    tanggal=str_(old.Tanggal);
+    if(has_(p,'Tanggal')&&str_(p.Tanggal).trim()&&str_(p.Tanggal).trim()!==tanggal){
+      invalid_('Tanggal log tidak dapat diubah saat mengedit.');
+    }
+    var nextDay=addDaysStr_(tanggal,1);
+    if(user.role==='SPV_OPS'&&clk.date>nextDay){
+      invalid_('Batas edit log harian oleh SPV adalah sampai hari berikutnya pukul 23.59 WIB. Hubungi Manajer untuk perubahan lebih lanjut.');
+    }
+    afterCutoff=(clk.date>nextDay)||(clk.date===nextDay&&clk.minuteOfDay>1);
+  }
   var m=old?merge_(old,p):p;
-  var tanggal=date_(m.Tanggal,'Tanggal',true,true,true);
   var raw=m.Fokus_Aktivitas;
   if(typeof raw==='string')raw=raw.split(',').map(function(x){return x.trim();}).filter(Boolean);
   if(!Array.isArray(raw)||!raw.length)invalid_('Pilih minimal satu fokus aktivitas.');
@@ -1265,22 +1415,28 @@ function saveLogHarian_(ctx,p) {
     var c=choice_(x,OPTIONS_.fokusAktivitasOps,'Fokus aktivitas');
     if(fokus.indexOf(c)<0)fokus.push(c);
   });
+  var timHadirClean=text_(m.Tim_Hadir,'Tim hadir',true,500);
   var f={
     Tanggal:tanggal,
     Periode:tanggal.slice(0,7),
-    Jam_Kirim:Utilities.formatDate(new Date(),APP_TZ_,'HH:mm')+' WIB',
+    Jam_Kirim:old?str_(old.Jam_Kirim):(clk.hhmm+' WIB'),
     PIC_SPV:old?old.PIC_SPV:user.name,
     Fokus_Aktivitas:fokus.join(', '),
     Status_Kantor_Nologaten:choice_(m.Status_Kantor_Nologaten,OPTIONS_.statusKantor,'Status kantor Nologaten'),
     Status_Kantor_Maguwo:choice_(m.Status_Kantor_Maguwo,OPTIONS_.statusKantor,'Status kantor Maguwo'),
     Briefing_K3:choice_(m.Briefing_K3,OPTIONS_.briefingK3,'Briefing K3'),
-    Tim_Hadir:text_(m.Tim_Hadir,'Tim hadir',true,500),
+    Tim_Hadir:timHadirClean,
     Ringkasan_Pekerjaan:text_(m.Ringkasan_Pekerjaan,'Ringkasan pekerjaan',true,2000),
     Kendala_Eskalasi:text_(m.Kendala_Eskalasi,'Kendala / eskalasi',false,2000),
     Rencana_Besok:text_(m.Rencana_Besok,'Rencana besok',true,2000)
   };
   var timeline=timelineFields_(p,old);
   Object.keys(timeline).forEach(function(k){f[k]=timeline[k];});
+  var changes=old?buildLogChanges_(old,f):[];
+  var alasan=old?text_(p.Alasan_Edit||'','Alasan edit',false,500):'';
+  if(old&&changes.length>0&&user.role!=='MANAJER'&&afterCutoff&&!alasan){
+    invalid_('Alasan edit wajib diisi jika mengubah log setelah batas pukul 00.01 WIB (misal: Info tambahan dari installer).');
+  }
   if(!old){
     var prefix='LHO_'+tanggal.split('-').join('')+'_',max=0;
     t.records.forEach(function(r){
@@ -1300,13 +1456,16 @@ function saveLogHarian_(ctx,p) {
   f.Periode="'"+f.Periode;
   f.Jam_Kirim="'"+f.Jam_Kirim;
   if(new RegExp("^[0-9]+([.,][0-9]+)?$","").test(f.Tim_Hadir))f.Tim_Hadir="'"+f.Tim_Hadir;
-  if(old&&user.role==='MANAJER'){
-    f.Jam_Kirim="'"+str_(old.Jam_Kirim);
-    if(has_(p,'Catatan_Manajer'))f.Catatan_Manajer=text_(p.Catatan_Manajer,'Catatan Manajer',false,2000);
+  if(old&&user.role==='MANAJER'&&has_(p,'Catatan_Manajer')){
+    f.Catatan_Manajer=text_(p.Catatan_Manajer,'Catatan Manajer',false,2000);
   }
   var row=writeRecord_(ss,n,t,f,old);
+  if(old&&changes.length>0){
+    recordLogRevision_(ss,clk,user,old,afterCutoff,alasan,changes);
+  }
   if(cache)cache.put(cacheKey,idSaved,21600);
-  return {id:idSaved,record:logRecord_(saved_(ss,n,row)),warnings:[]};
+  var outRec=attachRevisions_([logRecord_(saved_(ss,n,row))],readLogRevisions_(ss))[0];
+  return {id:idSaved,record:outRec,warnings:[]};
 }
 
 

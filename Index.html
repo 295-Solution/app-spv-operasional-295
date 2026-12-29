@@ -121,7 +121,14 @@ dialog::backdrop{background:#07142699;backdrop-filter:blur(3px)}
 .stat{background:#f6f8fb;border-radius:10px;padding:12px}.stat strong{display:block;font-size:22px}
 .due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.due>div{background:#f6f8fb;padding:10px;border-radius:8px;font-size:12px;min-width:0}.due strong{display:block;margin-top:3px}
 .cp{background:#f5f8fc;border-radius:10px;padding:12px;margin:12px 0}
-.period{width:155px!important;min-height:39px}
+.period{width:190px!important;min-width:175px;min-height:39px}
+.rev-details{margin-top:8px;font-size:12.5px}
+.rev-details summary{cursor:pointer;color:var(--primary);font-weight:600;list-style:none}
+.rev-details summary::-webkit-details-marker{display:none}
+.rev-list{margin-top:6px;display:grid;gap:6px;border-left:2px solid var(--border);padding-left:10px}
+.rev-item{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:7px 9px}
+.rev-meta{font-size:11.5px;color:var(--muted);margin-bottom:3px}
+.rev-diff{font-size:12px;color:var(--text);word-break:break-word}
 .logout-desktop{margin-top:12px;background:transparent;color:#dce6f5;border-color:#ffffff30}
 .logout-desktop:hover{background:#ffffff12}
 @media(max-width:1050px){
@@ -314,7 +321,7 @@ const STORE='spv295.operasional.session.v1';
 const VIEW_KEY='spv295.operasional.view.v1';
 const CACHE_KEY='spv295.operasional.cache.v1';
 const COOKIE_KEY='spv295_ops_session';
-const APP_BUILD='v1.3-sesi-edit-hapus';
+const APP_BUILD='v1.4-batas-log-riwayat-ops';
 let token='',data=null,page='dashboard',period=currentMonth(),busy=false,modalState=null,loadSeq=0;
 function cookiePath(){
  const p=location.pathname||'/';
@@ -640,7 +647,7 @@ function fieldHTML(f,values){
  else if(f.type==='combo'){
   control='<input '+common+' type="text" list="'+id+'-list" value="'+esc(v)+'" maxlength="'+(f.name==='Satuan'?40:300)+'">'+(f.name==='Satuan'?'<select id="'+id+'-select" data-unit-select="'+esc(id)+'" aria-label="Pilih satuan dari daftar"><option value="">Pilih satuan ('+(f.options||[]).length+' pilihan)</option>'+(f.options||[]).map(x=>'<option value="'+esc(x)+'" '+(String(x)===String(v)?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>':'')+'<datalist id="'+id+'-list">'+(f.options||[]).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>';
  }
- else control='<input '+common+' type="'+f.type+'" value="'+esc(v)+'" '+(f.type==='number'?'min="'+(f.min??0)+'" step="'+(f.step||'1')+'" inputmode="'+(f.step&&f.step!=='1'?'decimal':'numeric')+'" ':'')+(f.type==='date'&&f.noFuture?'max="'+data.today+'" ':'')+' placeholder="'+esc(f.placeholder||'')+'">';
+ else control='<input '+common+' type="'+f.type+'" value="'+esc(v)+'" '+(f.readonly?'readonly ':'')+(f.disabled?'disabled ':'')+(f.type==='number'?'min="'+(f.min??0)+'" step="'+(f.step||'1')+'" inputmode="'+(f.step&&f.step!=='1'?'decimal':'numeric')+'" ':'')+(f.type==='date'&&f.minDate?'min="'+f.minDate+'" ':'')+(f.type==='date'&&(f.maxDate||f.noFuture)?'max="'+(f.maxDate||data.today)+'" ':'')+' placeholder="'+esc(f.placeholder||'')+'">';
  return '<div class="field '+(f.full?'full':'')+'"><label for="'+id+'">'+esc(f.label)+(f.required?' *':'')+'</label>'+control+(f.hint?'<span class="hint">'+esc(f.hint)+'</span>':'')+'</div>';
 }
 function openModal(title,body){
@@ -878,7 +885,7 @@ const DEFAULT_LOG_OPTIONS={
  statusKantor:["Aman","Perlu Tindak Lanjut"],
  briefingK3:["Sudah","Tidak Ada Lapangan","Belum"]
 };
-const LOG_HEADERS=["ID_Log","Tanggal","Periode","Jam_Kirim","PIC_SPV","Fokus_Aktivitas","Status_Kantor_Nologaten","Status_Kantor_Maguwo","Briefing_K3","Tim_Hadir","Ringkasan_Pekerjaan","Kendala_Eskalasi","Rencana_Besok","Catatan_Manajer","Status_Timeline_Proyek","Ringkasan_Timeline_Proyek"];
+const LOG_HEADERS=["ID_Log","Tanggal","Periode","Jam_Kirim","PIC_SPV","Fokus_Aktivitas","Status_Kantor_Nologaten","Status_Kantor_Maguwo","Briefing_K3","Tim_Hadir","Ringkasan_Pekerjaan","Kendala_Eskalasi","Rencana_Besok","Catatan_Manajer","Status_Timeline_Proyek","Ringkasan_Timeline_Proyek","Status_Edit","Riwayat_Edit"];
 function logOptions(key){
  const base=DEFAULT_LOG_OPTIONS[key]||[];
  const server=data&&data.options&&Array.isArray(data.options[key])?data.options[key]:[];
@@ -888,6 +895,61 @@ function allLogs(){return data&&Array.isArray(data.logHarian)?data.logHarian:[];
 function periodLogs(){return allLogs().filter(x=>String(x.Tanggal||'').slice(0,7)===period);}
 function focusList(v){return Array.isArray(v)?v:String(v||'').split(',').map(x=>x.trim()).filter(Boolean);}
 function ownLog(x){return !!x&&data.user.role==='SPV_OPS'&&String(x.PIC_SPV)===String(data.user.name);}
+function addDaysStr(d,delta){
+ const ms=Date.parse(String(d).slice(0,10)+'T00:00:00Z')+delta*86400000;
+ const x=new Date(ms);
+ return x.getUTCFullYear()+'-'+String(x.getUTCMonth()+1).padStart(2,'0')+'-'+String(x.getUTCDate()).padStart(2,'0');
+}
+function wibNow(){
+ try{
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+  const hh=Number(parts.hour)%24,mm=Number(parts.minute);
+  const date=parts.year+'-'+parts.month+'-'+parts.day;
+  const minuteOfDay=hh*60+mm;
+  return {date,hhmm:String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'),minuteOfDay,defaultLogDate:minuteOfDay<=1?addDaysStr(date,-1):date};
+ }catch(e){
+  const srv=data&&data.serverTimeWib;
+  if(srv&&srv.date)return srv;
+  const date=(data&&data.today)||new Date().toISOString().slice(0,10);
+  return {date,hhmm:'12:00',minuteOfDay:720,defaultLogDate:date};
+ }
+}
+function canEditLog(x){
+ if(!x||!data||!data.user)return false;
+ if(data.user.role==='MANAJER')return true;
+ if(!ownLog(x))return false;
+ const now=wibNow(),nextDay=addDaysStr(x.Tanggal,1);
+ return now.date===String(x.Tanggal)||now.date===nextDay;
+}
+function isAfterLogCutoff(tanggal){
+ const now=wibNow(),nextDay=addDaysStr(tanggal,1);
+ return now.date>nextDay||(now.date===nextDay&&now.minuteOfDay>1);
+}
+function fmtEditBadgeTime(waktuEdit){
+ const m=String(waktuEdit||'').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+ return m?m[3]+'/'+m[2]+' '+m[4]+'.'+m[5]+' WIB':String(waktuEdit||'');
+}
+function logRevisionView(x){
+ const revs=Array.isArray(x.Revisi_Log)?x.Revisi_Log:[];
+ if(!revs.length)return '';
+ const badgeText='Diedit '+fmtEditBadgeTime(x.Edit_Terakhir||revs[0].Waktu_Edit);
+ const tone=x.Diedit_Setelah_Batas?'amber':'blue';
+ return '<div style="margin-top:6px"><span class="badge '+tone+'">'+esc(badgeText)+'</span>'+
+  '<details class="rev-details"><summary>Detail perubahan ('+revs.length+')</summary><div class="rev-list">'+
+  revs.map(r=>'<div class="rev-item"><div class="rev-meta"><strong>'+esc(r.Waktu_Edit)+'</strong> · '+esc(r.Editor)+(r.Setelah_Batas==='Ya'?' · <span class="badge amber">Setelah 00.01</span>':'')+'</div>'+
+   (r.Alasan_Edit?'<div class="rev-diff"><strong>Alasan:</strong> '+esc(r.Alasan_Edit)+'</div>':'')+
+   '<div class="rev-diff">'+esc(r.Perubahan)+'</div></div>').join('')+
+  '</div></details></div>';
+}
+function logEditStatusCsv(x){
+ const revs=Array.isArray(x.Revisi_Log)?x.Revisi_Log:[];
+ if(!revs.length)return 'Asli';
+ return 'Diedit '+fmtEditBadgeTime(x.Edit_Terakhir||revs[0].Waktu_Edit)+' ('+revs.length+'x'+(x.Diedit_Setelah_Batas?', setelah batas':'')+')';
+}
+function logRevisionsCsv(x){
+ const revs=Array.isArray(x.Revisi_Log)?x.Revisi_Log:[];
+ return revs.map(r=>'['+r.Waktu_Edit+' | '+r.Editor+(r.Setelah_Batas==='Ya'?' | Setelah 00.01':'')+(r.Alasan_Edit?' | Alasan: '+r.Alasan_Edit:'')+'] '+r.Perubahan).join(' || ');
+}
 function logBadge(label,value){
  const c=['Aman','Sudah'].includes(value)?'green':['Perlu Tindak Lanjut','Belum'].includes(value)?'amber':'blue';
  return '<span class="badge '+c+'">'+esc(label)+esc(value||'—')+'</span>';
@@ -1041,9 +1103,9 @@ function renderLog(){
  const rows=periodLogs();
  const tableRows=rows.map(x=>{
   let buttons='';
-  if(ownLog(x)||data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
+  if(canEditLog(x))buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
   if(data.user.role==='MANAJER')buttons+='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>'+deleteBtn('Log_Harian_Ops',x.ID_Log,x.ID_Log+' · '+fmtDate(x.Tanggal));
-  return '<tr><td><div class="item-title">'+fmtDate(x.Tanggal)+'</div><div class="item-meta">'+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+'</div><div class="item-meta">'+esc(x.ID_Log)+'</div>'+(buttons?'<div style="margin-top:10px">'+buttons+'</div>':'')+'</td>'+
+  return '<tr><td><div class="item-title">'+fmtDate(x.Tanggal)+'</div><div class="item-meta">'+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+'</div><div class="item-meta">'+esc(x.ID_Log)+'</div>'+logRevisionView(x)+(buttons?'<div style="margin-top:10px">'+buttons+'</div>':'')+'</td>'+
    '<td><div class="log-tags" style="margin-top:0">'+logBadge('Nologaten: ',x.Status_Kantor_Nologaten)+logBadge('Maguwo: ',x.Status_Kantor_Maguwo)+logBadge('Briefing K3: ',x.Briefing_K3)+'</div>'+
    '<div class="log-tags">'+focusList(x.Fokus_Aktivitas).map(f=>'<span class="badge">'+esc(f)+'</span>').join('')+'</div>'+
    '<div class="log-detail"><strong>Tim Hadir</strong><div>'+esc(x.Tim_Hadir||'—')+'</div></div>'+
@@ -1055,9 +1117,9 @@ function renderLog(){
  }).join('');
  const cards=rows.map(x=>{
   let buttons='';
-  if(ownLog(x)||data.user.role==='MANAJER')buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
+  if(canEditLog(x))buttons='<button type="button" class="btn tiny" data-action="edit-log" data-id="'+esc(x.ID_Log)+'">Edit</button>';
   if(data.user.role==='MANAJER')buttons+='<button type="button" class="btn tiny" data-action="note-log" data-id="'+esc(x.ID_Log)+'">'+(x.Catatan_Manajer?'Ubah Catatan Manajer':'+ Catatan Manajer')+'</button>'+deleteBtn('Log_Harian_Ops',x.ID_Log,x.ID_Log+' · '+fmtDate(x.Tanggal));
-  return '<article class="item log-item"><div class="item-head"><div><div class="item-title">'+fmtDate(x.Tanggal)+' · '+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+' · '+esc(x.ID_Log)+'</div></div>'+buttons+'</div>'+
+  return '<article class="item log-item"><div class="item-head"><div><div class="item-title">'+fmtDate(x.Tanggal)+' · '+esc(x.PIC_SPV)+'</div><div class="item-meta">'+esc(x.Jam_Kirim)+' · '+esc(x.ID_Log)+'</div>'+logRevisionView(x)+'</div>'+buttons+'</div>'+
    '<div class="log-tags">'+logBadge('Nologaten: ',x.Status_Kantor_Nologaten)+logBadge('Maguwo: ',x.Status_Kantor_Maguwo)+logBadge('Briefing K3: ',x.Briefing_K3)+'</div>'+
    '<div class="log-tags">'+focusList(x.Fokus_Aktivitas).map(f=>'<span class="badge">'+esc(f)+'</span>').join('')+'</div>'+
    '<div class="log-detail"><strong>Tim Hadir</strong><div>'+esc(x.Tim_Hadir||'—')+'</div></div>'+
@@ -1075,14 +1137,22 @@ function renderLog(){
 function logForm(existing=null){
  if(!data||!Array.isArray(data.logHarian))return;
  if(!existing&&data.user.role!=='SPV_OPS')return;
- if(existing&&!(ownLog(existing)||data.user.role==='MANAJER'))return;
- const a=dailyActivity();
- const values=existing?{...existing,Fokus_Aktivitas:focusList(existing.Fokus_Aktivitas)}:{Tanggal:data.today,Fokus_Aktivitas:[],Status_Kantor_Nologaten:'Aman',Status_Kantor_Maguwo:'Aman',Briefing_K3:''};
+ if(existing&&!canEditLog(existing)){notify('Batas edit log harian oleh SPV adalah sampai hari berikutnya pukul 23.59 WIB.','warn');return;}
+ const a=dailyActivity(),clk=wibNow();
+ const afterCut=existing?isAfterLogCutoff(existing.Tanggal):false;
+ const needReason=!!existing&&data.user.role!=='MANAJER'&&afterCut;
+ const minLogDate=clk.minuteOfDay<=1?addDaysStr(clk.date,-1):clk.date;
+ const values=existing?{...existing,Alasan_Edit:'',Fokus_Aktivitas:focusList(existing.Fokus_Aktivitas)}:{Tanggal:clk.defaultLogDate,Fokus_Aktivitas:[],Status_Kantor_Nologaten:'Aman',Status_Kantor_Maguwo:'Aman',Briefing_K3:''};
  const summary='Data hari ini: '+a.expenses.length+' transaksi pengeluaran ('+rp(a.total)+'), '+a.pending.length+' nota menyusul, '+a.alat+' update alat, '+a.kendaraan+' update kendaraan, '+a.vendor+' update vendor, dan '+a.tugas+' penugasan vendor.';
+ const notice=existing
+  ?('Tanggal log ('+fmtDate(existing.Tanggal)+') dan jam kirim awal ('+existing.Jam_Kirim+') tetap dipertahankan. Perubahan isi akan tercatat di Riwayat Edit Log.')
+  :('Batas pengisian log harian pukul 00.01 WIB hari berikutnya. '+(a.logs.length&&clk.defaultLogDate===clk.date?'Log hari ini sudah ada; gunakan tombol Edit pada riwayat jika ingin memperbarui. ':'')+summary);
  openForm({title:existing?'Edit Log Harian':'Isi Log Harian',action:'saveLogHarian',values,
-  notice:!existing&&a.logs.length?'Anda sudah mengisi log hari ini. Gunakan tombol Edit pada riwayat untuk memperbarui log tersebut, atau simpan formulir ini sebagai log tambahan.':'Periode, jam kirim, dan PIC dicatat otomatis. '+summary,
+  notice,
   fields:()=>[
-   dateField(),
+   existing
+    ?F('Tanggal','Tanggal Log','date',{required:true,readonly:true,hint:'Tanggal dan jam kirim awal tidak berubah saat diedit.'})
+    :F('Tanggal','Tanggal','date',{required:true,minDate:minLogDate,maxDate:clk.date,hint:'Batas pengisian log harian pukul 00.01 WIB hari berikutnya.'}),
    F('Tim_Hadir','Tim Hadir','text',{required:true,placeholder:'Jumlah atau nama tim yang hadir'}),
    F('Fokus_Aktivitas','Fokus Aktivitas','multi',{required:true,full:true,options:logOptions('fokusAktivitasOps'),hint:'Pilih satu atau lebih fokus aktivitas.'}),
    F('Status_Kantor_Nologaten','Status Kantor Nologaten','select',{required:true,options:logOptions('statusKantor'),blank:null}),
@@ -1091,7 +1161,8 @@ function logForm(existing=null){
    F('Ringkasan_Pekerjaan','Ringkasan Pekerjaan','textarea',{required:true,full:true,placeholder:'Pekerjaan yang diselesaikan hari ini'}),
    F('Kendala_Eskalasi','Kendala / Eskalasi','textarea',{full:true,placeholder:'Opsional. Tuliskan kendala atau hal yang perlu keputusan Manajer.'}),
    F('Rencana_Besok','Rencana Besok','textarea',{required:true,full:true,placeholder:'Rencana pekerjaan berikutnya'}),
-   F('Detail_Timeline_Proyek','Verifikasi Timeline Proyek','timeline',{full:true})
+   F('Detail_Timeline_Proyek','Verifikasi Timeline Proyek','timeline',{full:true}),
+   ...(existing?[F('Alasan_Edit','Alasan Edit','textarea',{required:needReason,full:true,placeholder:'Info tambahan dari installer',hint:needReason?'Wajib diisi karena edit dilakukan setelah batas pukul 00.01 WIB.':'Opsional. Dicatat bersama detail perubahan di Riwayat Edit Log.'})]:[])
   ],
   timeline:{none:!!existing&&!timelineDetails(existing).length,projects:existing?timelineDetails(existing).map(p=>({...emptyTimelineProject(),...p})):[emptyTimelineProject()]}
  });
@@ -1116,7 +1187,7 @@ function exportCSV(){
  section('Pengeluaran bulan terpilih',['ID_Transaksi','Tanggal','Pos_Utama','Lokasi_Atau_Unit','Nama_Project','Lokasi_Project','Sub_Pos','Qty','Satuan','Uraian','Nominal','Status_Nota','Link_Foto_Nota','Flag_Duplikat'],data.pengeluaran.filter(x=>String(x.Tanggal).slice(0,7)===period));
  section('Mutasi kas bulan terpilih',['ID_Mutasi','Tanggal','Jenis','Peruntukan','No_Pekerjaan','Nama_Project','Nominal','Keterangan'],data.mutasi.filter(x=>String(x.Tanggal).slice(0,7)===period));
  section('Rekap project',['No_Pekerjaan','Nama_Project','Lokasi_Project','operasional','pembelianUnit','pembayaranVendor','total','totalKumulatif','sisaBayarVendor'],data.summary.projects);
- section('Log Harian',LOG_HEADERS,periodLogs().map(x=>({...x,Status_Timeline_Proyek:timelineStatus(x),Ringkasan_Timeline_Proyek:timelineSummary(x)})));
+ section('Log Harian',LOG_HEADERS,periodLogs().map(x=>({...x,Status_Timeline_Proyek:timelineStatus(x),Ringkasan_Timeline_Proyek:timelineSummary(x),Status_Edit:logEditStatusCsv(x),Riwayat_Edit:logRevisionsCsv(x)})));
  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='LPJ-Operasional-295-'+period+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
