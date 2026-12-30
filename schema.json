@@ -161,7 +161,8 @@
       "Pengiriman",
       "Material Tambahan",
       "Pembayaran Vendor",
-      "Pembelian Unit / Item Proyek"
+      "Pembelian Unit / Item Proyek",
+      "Lembur Tim"
     ],
     "statusNota": [
       "Ada",
@@ -288,5 +289,11 @@
       "Berisiko Molor",
       "Terlambat"
     ]
-  }
+  },
+  "trailingHeaders": {
+    "Pengeluaran_Ops": [
+      "Detail_Lembur_JSON"
+    ]
+  },
+  "trailingHeadersNote": "v1.5: Detail_Lembur_JSON ditambahkan otomatis oleh backend di kolom T (setelah Timestamp) saat lembur pertama kali disimpan. Isi JSON: {mulai, selesai, jumlahOrang, totalJam, alasan}."
 }

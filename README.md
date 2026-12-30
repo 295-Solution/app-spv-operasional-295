@@ -55,3 +55,13 @@ node tests/browser.test.js
 - Sesi login bertahan saat halaman dimuat ulang. Form login tidak ditampilkan selama pemuatan jika sesi masih tersimpan.
 - Manajer dapat mengedit seluruh jenis data dan menghapus data. Penghapusan hanya untuk Manajer dan baris yang dihapus diarsipkan di tab Arsip_Hapus.
 - SPV Operasional dan Finance dapat mengedit mutasi kas dan pengeluaran pada baris yang sama.
+
+## Versi 1.5
+
+- Sub-pos **Lembur Tim** pada pos Project di Catat Pengeluaran. Lembur dicatat sekali seminggu sebagai total mingguan per project dan dibayar tunai dari kas operasional.
+- Isian lembur: periode minggu (tanggal mulai dan selesai, maksimal 7 hari, selesai tidak boleh di masa depan), project, total nominal lembur (manual, lebih dari 0), serta jumlah orang, total jam, alasan, dan catatan yang opsional. Tanggal transaksi otomatis mengikuti tanggal selesai.
+- Bila periode lembur project yang sama bertumpang tindih dengan catatan yang sudah ada, aplikasi memberi peringatan tetapi tetap menyimpan.
+- Detail lembur disimpan sebagai JSON di kolom `Detail_Lembur_JSON` (kolom T), yang ditambahkan otomatis di ujung kanan tab Pengeluaran_Ops saat lembur pertama disimpan. Kolom yang sudah ada tidak bergeser.
+- Dashboard: kolom Lembur pada Rekap Biaya per Project (tidak dihitung lagi di Operasional) dan kartu Rekap Lembur Bulan Ini per project. Ekspor CSV memuat keduanya.
+- Penghapusan tetap hanya untuk Manajer dan diarsipkan di Arsip_Hapus.
+- Pengujian tambahan: `node --test tests/v15.test.js` dan `node tests/v15-browser.test.js`.

@@ -30,7 +30,7 @@ test('v1.4 batas pengisian 00:01 WIB untuk kemarin diterima, 00:02 WIB ditolak, 
  // Default log date saat 00:01 WIB adalah kemarin
  const boot0=ok('bootstrap');
  assert.equal(boot0.serverTimeWib.defaultLogDate,'2026-12-29');
- assert.equal(boot0.build,'v1.4-batas-log-riwayat-ops');
+ assert.equal(boot0.build,'v1.5-lembur-mingguan-ops');
 
  // 00:01:59 WIB masih boleh buat log untuk kemarin (2026-12-29)
  const created=ok('saveLogHarian',log({Tanggal:'2026-12-29'}));

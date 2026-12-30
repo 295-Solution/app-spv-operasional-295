@@ -4,7 +4,7 @@
  * Kredensial hanya disimpan dalam Script Properties.
  */
 var APP_TITLE_ = 'Aplikasi SPV Operasional — 295 Technology Solution';
-var APP_BUILD_ = 'v1.4-batas-log-riwayat-ops';
+var APP_BUILD_ = 'v1.5-lembur-mingguan-ops';
 var LOG_REVISION_HEADERS_ = ['ID_Revisi','ID_Log','Tanggal_Log','Waktu_Edit','Editor','Setelah_Batas','Alasan_Edit','Perubahan'];
 var APP_TZ_ = 'Asia/Jakarta';
 var APP_SPREADSHEET_ID_ = '1gmXg3M4ixnooo44hXmfRx4kptWuRYk60lZPWB_LC1LA';
@@ -176,7 +176,8 @@ var OPTIONS_ = {
     "Pengiriman",
     "Material Tambahan",
     "Pembayaran Vendor",
-    "Pembelian Unit / Item Proyek"
+    "Pembelian Unit / Item Proyek",
+    "Lembur Tim"
   ],
   "statusNota": [
     "Ada",
@@ -532,6 +533,7 @@ function readTable_(ss,n) {
   var sh=sheet_(ss,n),h=HEADERS_[n],last=Math.max(1,sh.getLastRow());
   var values=sh.getRange(1,1,last,h.length).getValues();
   h.forEach(function(k,i){if(String(values[0][i])!==k)throw new Error('Struktur tab '+n+' berubah pada kolom '+(i+1)+'. Header seharusnya '+k+'.');});
+  var lemburCol=n==='Pengeluaran_Ops'?lemburColumnState_(sh):null;
   var records=[],lastUsed=1;
   for(var i=1;i<values.length;i++){
     var row=values[i];
@@ -541,6 +543,7 @@ function readTable_(ss,n) {
       var v=row[j];
       o[k]=DATE_FIELDS_.indexOf(k)>=0?dateStr_(v):(isDate_(v)?dateStr_(v):(v===null||v===undefined?'':v));
     });
+    if(lemburCol)o[LEMBUR_HEADER_]=lemburCol.present?lemburCol.values[i]:'';
     records.push(o);lastUsed=i+1;
   }
   return {sheet:sh,records:records,lastUsed:lastUsed};
@@ -662,6 +665,85 @@ function masterData_(ss) {
   });
   return result;
 }
+
+// ---------- Lembur Tim mingguan (v1.5) ----------
+// Kolom tambahan hanya ditambahkan di ujung kanan header Pengeluaran_Ops.
+var LEMBUR_SUB_='Lembur Tim';
+var LEMBUR_HEADER_='Detail_Lembur_JSON';
+function lemburColumnState_(sh) {
+  var col=HEADERS_.Pengeluaran_Ops.length+1;
+  var head=str_(sh.getRange(1,col).getValue()).trim();
+  if(head&&head!==LEMBUR_HEADER_)throw new Error('Struktur tab Pengeluaran_Ops berubah pada kolom '+col+'. Header seharusnya '+LEMBUR_HEADER_+' atau kosong.');
+  var present=head===LEMBUR_HEADER_;
+  var values=[];
+  if(present){
+    var last=Math.max(1,sh.getLastRow());
+    values=sh.getRange(1,col,last,1).getValues().map(function(r){return r[0]===null||r[0]===undefined?'':r[0];});
+  }
+  return {col:col,present:present,values:values};
+}
+function ensureLemburColumn_(sh) {
+  var st=lemburColumnState_(sh);
+  if(!st.present){
+    if(typeof sh.getMaxColumns==='function'&&sh.getMaxColumns()<st.col)sh.insertColumnsAfter(sh.getMaxColumns(),st.col-sh.getMaxColumns());
+    var cell=sh.getRange(1,st.col);
+    cell.setValues([[LEMBUR_HEADER_]]);
+    try{sh.getRange(1,st.col-1).copyTo(cell,SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false);}catch(e){}
+  }
+  return st.col;
+}
+function writeLemburDetail_(sh,row,value) {
+  var col=ensureLemburColumn_(sh);
+  var v=value===null||value===undefined?'':String(value);
+  if(new RegExp("^[\\s]*[=+\\-@]","").test(v))v="'"+v;
+  sh.getRange(row,col).setValues([[v]]);
+}
+function parseLembur_(v) {
+  if(v===null||v===undefined||v==='')return null;
+  if(typeof v==='object')return v;
+  try{var o=JSON.parse(String(v));return o&&typeof o==='object'&&!Array.isArray(o)?o:null;}catch(e){return null;}
+}
+function optionalNumber_(v,label,integer) {
+  if(v===null||v===undefined||(typeof v==='string'&&!v.trim()))return '';
+  if(typeof v==='boolean'||typeof v==='object')invalid_(label+' harus berupa angka.');
+  var raw=typeof v==='string'?v.trim().replace(',','.'):v;
+  var n=Number(raw);
+  if(!isFinite(n)||n<=0||n>100000)invalid_(label+' harus berupa angka lebih dari 0 bila diisi.');
+  if(integer&&Math.floor(n)!==n)invalid_(label+' harus berupa bilangan bulat.');
+  return integer?n:Math.round(n*100)/100;
+}
+function lemburFields_(p,old) {
+  var prev=old&&old.Sub_Pos===LEMBUR_SUB_?parseLembur_(old[LEMBUR_HEADER_]):null;
+  prev=prev||{};
+  var pick=function(k,prevKey){return has_(p,k)?p[k]:prev[prevKey];};
+  var mulai=date_(pick('Lembur_Mulai','mulai'),'Tanggal mulai periode lembur',true,false,true);
+  var selesai=date_(pick('Lembur_Selesai','selesai'),'Tanggal selesai periode lembur',true,false,true);
+  if(selesai<mulai)invalid_('Tanggal selesai periode lembur tidak boleh sebelum tanggal mulai.');
+  if(diffDays_(mulai,selesai)>6)invalid_('Periode lembur maksimal 7 hari (tanggal mulai sampai tanggal selesai).');
+  var orang=optionalNumber_(pick('Jumlah_Orang','jumlahOrang'),'Jumlah orang',true);
+  var jam=optionalNumber_(pick('Total_Jam','totalJam'),'Total jam',false);
+  var alasan=text_(pick('Alasan_Lembur','alasan'),'Alasan lembur',false,500);
+  return {mulai:mulai,selesai:selesai,jumlahOrang:orang,totalJam:jam,alasan:alasan};
+}
+function lemburTanggal_(p,detail,oldTanggal) {
+  if(has_(p,'Tanggal')&&str_(p.Tanggal).trim())return date_(p.Tanggal,'Tanggal',true,false,true);
+  if(oldTanggal)return oldTanggal;
+  return detail.selesai;
+}
+function lemburOverlapWarnings_(records,f,detail,excludeId) {
+  var out=[];
+  records.forEach(function(x){
+    if(x.Sub_Pos!==LEMBUR_SUB_||x.Pos_Utama!=='Project')return;
+    if(excludeId&&String(x.ID_Transaksi)===String(excludeId))return;
+    if(norm_(x.Lokasi_Atau_Unit)!==norm_(f.Lokasi_Atau_Unit))return;
+    var d=parseLembur_(x[LEMBUR_HEADER_]);
+    if(!d||!d.mulai||!d.selesai)return;
+    if(d.mulai<=detail.selesai&&detail.mulai<=d.selesai)
+      out.push('PERIKSA LEMBUR: project '+f.Lokasi_Atau_Unit+' sudah memiliki lembur periode '+d.mulai+' s.d. '+d.selesai+' ('+x.ID_Transaksi+') yang bertumpang tindih dengan periode '+detail.mulai+' s.d. '+detail.selesai+'. Data tetap disimpan; pastikan tidak tercatat dua kali.');
+  });
+  return out;
+}
+
 function cash_(mutasi,expenses) {
   var masuk=sum_(mutasi.filter(function(x){return x.Jenis==='Dana Masuk'||x.Jenis==='Reimburse';}),'Nominal');
   var keluar=sum_(expenses,'Nominal');
@@ -791,7 +873,7 @@ function buildSummary_(db,period,today) {
     var key=norm_(no);
     if(!key)return null;
     if(!projects[key])projects[key]={No_Pekerjaan:key,Nama_Project:name||'',Lokasi_Project:loc||'',
-      total:0,totalKumulatif:0,operasional:0,pembelianUnit:0,pembayaranVendor:0,vendorLangsung:0,
+      total:0,totalKumulatif:0,operasional:0,lembur:0,pembelianUnit:0,pembayaranVendor:0,vendorLangsung:0,
       nilaiDeal:0,sisaBayarVendor:0,rincian:{},sisaMaterial:[]};
     var p=projects[key];
     if(!p.Nama_Project&&name)p.Nama_Project=name;
@@ -809,6 +891,7 @@ function buildSummary_(db,period,today) {
       p.rincian[x.Sub_Pos]=(p.rincian[x.Sub_Pos]||0)+amount;
       if(x.Sub_Pos==='Pembelian Unit / Item Proyek')p.pembelianUnit+=amount;
       else if(x.Sub_Pos==='Pembayaran Vendor')p.pembayaranVendor+=amount;
+      else if(x.Sub_Pos===LEMBUR_SUB_)p.lembur+=amount;
       else p.operasional+=amount;
     }
     if(x.Sisa_Material_Kembali)p.sisaMaterial.push({tanggal:x.Tanggal,keterangan:x.Sisa_Material_Kembali});
@@ -820,6 +903,22 @@ function buildSummary_(db,period,today) {
     p.nilaiDeal+=num_(v.Nilai_Deal);
     p.sisaBayarVendor+=num_(v.Nilai_Deal)-num_(v.Sudah_Dibayar);
   });
+  var lemburRows=monthly.filter(function(x){return x.Pos_Utama==='Project'&&x.Sub_Pos===LEMBUR_SUB_;});
+  var lemburByProject={};
+  lemburRows.forEach(function(x){
+    var key=norm_(x.Lokasi_Atau_Unit);
+    if(!key)return;
+    if(!lemburByProject[key])lemburByProject[key]={No_Pekerjaan:key,Nama_Project:x.Nama_Project||'',Lokasi_Project:x.Lokasi_Project||'',totalNominal:0,totalJam:0,adaJam:false,jumlahEntri:0,jumlahOrang:0,entri:[]};
+    var g=lemburByProject[key],d=parseLembur_(x[LEMBUR_HEADER_])||{};
+    g.totalNominal+=num_(x.Nominal);
+    g.jumlahEntri++;
+    if(d.totalJam!==''&&d.totalJam!==undefined&&d.totalJam!==null){g.totalJam+=num_(d.totalJam);g.adaJam=true;}
+    if(d.jumlahOrang)g.jumlahOrang+=num_(d.jumlahOrang);
+    g.entri.push({id:x.ID_Transaksi,tanggal:x.Tanggal,mulai:d.mulai||'',selesai:d.selesai||'',nominal:num_(x.Nominal),jumlahOrang:d.jumlahOrang===undefined?'':d.jumlahOrang,totalJam:d.totalJam===undefined?'':d.totalJam,alasan:d.alasan||''});
+  });
+  var lemburList=Object.keys(lemburByProject).map(function(k){var g=lemburByProject[k];g.totalJam=Math.round(g.totalJam*100)/100;g.entri.sort(function(a,b){return str_(a.mulai).localeCompare(str_(b.mulai))||str_(a.tanggal).localeCompare(str_(b.tanggal));});return g;}).sort(function(a,b){return b.totalNominal-a.totalNominal||a.No_Pekerjaan.localeCompare(b.No_Pekerjaan);});
+  var rekapLembur={period:period,projects:lemburList,totalNominal:sum_(lemburList,'totalNominal'),totalJam:Math.round(sum_(lemburList,'totalJam')*100)/100,adaJam:lemburList.some(function(g){return g.adaJam;}),jumlahEntri:sum_(lemburList,'jumlahEntri')};
+
   var projectList=Object.keys(projects).map(function(k){return projects[k];}).sort(function(a,b){return b.total-a.total||b.totalKumulatif-a.totalKumulatif||a.No_Pekerjaan.localeCompare(b.No_Pekerjaan);});
 
   var tanpaNota=[],duplikat=[];
@@ -832,7 +931,7 @@ function buildSummary_(db,period,today) {
   return {
     kas:kas,kasBulan:cash_(monthlyMutasi,monthly),totalBulan:sum_(monthly,'Nominal'),pos:pos,kantor:kantor,
     histori:{jumlahBulan:count,mulai:first,sampai:count?historyEnd:''},
-    projects:projectList,
+    projects:projectList,rekapLembur:rekapLembur,
     alarm:{tanpaNota:tanpaNota,duplikat:duplikat,jatuhTempo:jatuhTempo,total:tanpaNota.length+duplikat.length+jatuhTempo.length},
     statusAlat:alat,jumlahVendor:db.Vendor_Instalasi.length
   };
@@ -939,7 +1038,10 @@ function appendExpense_(ctx,t,f,file) {
     f.Link_Foto_Nota=upload_(ctx,file,f.ID_Transaksi);
     f.Status_Nota='Ada';f.Tgl_Upload_Nota=today_();
   }
+  var lemburJson=f[LEMBUR_HEADER_];
+  delete f[LEMBUR_HEADER_];
   var row=writeRecord_(ctx.ss,'Pengeluaran_Ops',t,audit_(f),null);
+  if(lemburJson)writeLemburDetail_(t.sheet,row,lemburJson);
   var warnings=duplicates.length?['CEK DUPLIKAT: transaksi dengan tanggal, nominal, pos, dan lokasi/project yang sama sudah tercatat ('+duplicates.map(function(x){return x.ID_Transaksi;}).join(', ')+'). Transaksi tetap disimpan dan ditandai.']:[];
   var balance=cash_(readTable_(ctx.ss,'Dana_Masuk_Setor').records,readTable_(ctx.ss,'Pengeluaran_Ops').records).saldoDiTangan;
   if(balance<0)warnings.push('Saldo kas tercatat negatif. Periksa dana masuk atau catat reimbursement jika ada pengeluaran pribadi.');
@@ -951,13 +1053,15 @@ function savePengeluaran_(ctx,p) {
   var pos=choice_(p.Pos_Utama,OPTIONS_.pos,'Pos utama');
   var sub=choice_(p.Sub_Pos,subOptions_(pos),'Sub-pos');
   var purchase=sub==='Pembelian Unit / Item Proyek';
+  var lembur=pos==='Project'&&sub===LEMBUR_SUB_;
+  var lemburDetail=lembur?lemburFields_(p,null):null;
   var f={
-    Tanggal:date_(p.Tanggal,'Tanggal',true,true,true),Pos_Utama:pos,Lokasi_Atau_Unit:'',
+    Tanggal:lembur?lemburTanggal_(p,lemburDetail,''):date_(p.Tanggal,'Tanggal',true,true,true),Pos_Utama:pos,Lokasi_Atau_Unit:'',
     Nama_Project:'',Lokasi_Project:'',Sub_Pos:sub,
-    Qty:p.Qty===''||p.Qty===undefined||p.Qty===null?(purchase?number_(p.Qty,'Qty',false):1):number_(p.Qty,'Qty',false),
-    Satuan:text_(p.Satuan,'Satuan',purchase,40)||'paket',
-    Uraian:text_(p.Uraian,purchase?'Nama unit/item':'Uraian',true),
-    Nominal:money_(p.Nominal,'Nominal'),
+    Qty:lembur?1:(p.Qty===''||p.Qty===undefined||p.Qty===null?(purchase?number_(p.Qty,'Qty',false):1):number_(p.Qty,'Qty',false)),
+    Satuan:lembur?'minggu':(text_(p.Satuan,'Satuan',purchase,40)||'paket'),
+    Uraian:lembur?(text_(p.Uraian,'Catatan',false)||'Lembur tim mingguan '+lemburDetail.mulai+' s.d. '+lemburDetail.selesai):text_(p.Uraian,purchase?'Nama unit/item':'Uraian',true),
+    Nominal:money_(p.Nominal,lembur?'Total nominal lembur':'Nominal'),
     Sisa_Material_Kembali:'',ID_Meter_Atau_Jatuh_Tempo:''
   };
   if(pos==='Kantor & Mess'){
@@ -974,7 +1078,10 @@ function savePengeluaran_(ctx,p) {
     checkProject_(ss,f.Lokasi_Atau_Unit,f.Nama_Project,f.Lokasi_Project);
   }
   f.ID_Transaksi=newId_(ctx,'TRX',t,n);
-  return appendExpense_(ctx,t,f,fileInput_(p));
+  f[LEMBUR_HEADER_]=lembur?JSON.stringify(lemburDetail):'';
+  var result=appendExpense_(ctx,t,f,fileInput_(p));
+  if(lembur)result.warnings=result.warnings.concat(lemburOverlapWarnings_(t.records,f,lemburDetail,f.ID_Transaksi));
+  return result;
 }
 function checkProject_(ss,no,name,loc) {
   var existing=null;
@@ -1554,14 +1661,16 @@ function updatePengeluaran_(ctx,p) {
   var pos=choice_(m.Pos_Utama,OPTIONS_.pos,'Pos utama');
   var sub=choice_(m.Sub_Pos,subOptions_(pos),'Sub-pos');
   var purchase=sub==='Pembelian Unit / Item Proyek';
+  var lembur=pos==='Project'&&sub===LEMBUR_SUB_;
+  var lemburDetail=lembur?lemburFields_(p,old):null;
   var f={
     ID_Transaksi:old.ID_Transaksi,
-    Tanggal:date_(m.Tanggal,'Tanggal',true,true,true),Pos_Utama:pos,Lokasi_Atau_Unit:'',
+    Tanggal:lembur?lemburTanggal_(p,lemburDetail,has_(p,'Tanggal')?'':str_(old.Tanggal)):date_(m.Tanggal,'Tanggal',true,true,true),Pos_Utama:pos,Lokasi_Atau_Unit:'',
     Nama_Project:'',Lokasi_Project:'',Sub_Pos:sub,
-    Qty:m.Qty===''||m.Qty===undefined||m.Qty===null?(purchase?number_(m.Qty,'Qty',false):1):number_(m.Qty,'Qty',false),
-    Satuan:text_(m.Satuan,'Satuan',purchase,40)||'paket',
-    Uraian:text_(m.Uraian,purchase?'Nama unit/item':'Uraian',true),
-    Nominal:money_(m.Nominal,'Nominal'),
+    Qty:lembur?1:(m.Qty===''||m.Qty===undefined||m.Qty===null?(purchase?number_(m.Qty,'Qty',false):1):number_(m.Qty,'Qty',false)),
+    Satuan:lembur?'minggu':(text_(m.Satuan,'Satuan',purchase,40)||'paket'),
+    Uraian:lembur?(text_(m.Uraian,'Catatan',false)||'Lembur tim mingguan '+lemburDetail.mulai+' s.d. '+lemburDetail.selesai):text_(m.Uraian,purchase?'Nama unit/item':'Uraian',true),
+    Nominal:money_(m.Nominal,lembur?'Total nominal lembur':'Nominal'),
     Status_Nota:old.Status_Nota,
     Link_Foto_Nota:str_(old.Link_Foto_Nota),
     Tgl_Upload_Nota:old.Tgl_Upload_Nota,
@@ -1596,11 +1705,14 @@ function updatePengeluaran_(ctx,p) {
     f.Tgl_Upload_Nota=today_();
   }
   var row=writeRecord_(ss,n,t,f,old);
+  if(lembur)writeLemburDetail_(t.sheet,row,JSON.stringify(lemburDetail));
+  else if(str_(old[LEMBUR_HEADER_]))writeLemburDetail_(t.sheet,row,'');
   refreshDuplicateFlags_(ss);
   if(linked) syncLinkedPayment_(ss,linked);
   var warnings=[];
   var saved=saved_(ss,n,row);
   if(saved.Flag_Duplikat==='CEK DUPLIKAT') warnings.push('CEK DUPLIKAT: transaksi lain dengan tanggal, nominal, pos, dan lokasi/project yang sama sudah tercatat.');
+  if(lembur)warnings=warnings.concat(lemburOverlapWarnings_(readTable_(ss,n).records,f,lemburDetail,old.ID_Transaksi));
   var balance=cash_(readTable_(ss,'Dana_Masuk_Setor').records,readTable_(ss,'Pengeluaran_Ops').records).saldoDiTangan;
   if(balance<0) warnings.push('Saldo kas tercatat negatif. Periksa dana masuk atau catat reimbursement jika ada pengeluaran pribadi.');
   return {id:old.ID_Transaksi,record:saved,warnings:warnings,duplicate:saved.Flag_Duplikat==='CEK DUPLIKAT'};

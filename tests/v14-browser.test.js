@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{
    page.on('pageerror',e=>errors.push(label+' '+e.message));
    page.on('console',msg=>{if(msg.type()==='error')errors.push(label+' console '+msg.text());});
    await page.goto(url);
-   assert.equal(await page.evaluate(()=>APP_BUILD),'v1.4-batas-log-riwayat-ops');
+   assert.equal(await page.evaluate(()=>APP_BUILD),'v1.5-lembur-mingguan-ops');
    await page.fill('#loginEmail','ops@example.test');
    await page.fill('#loginPin','111222');
    await page.locator('#loginForm').evaluate(f=>f.requestSubmit());
